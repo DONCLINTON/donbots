@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { lockRealTradingSession } from '@/risk/real-trading-session';
 import {
     account_list$,
     authData$,
@@ -16,6 +17,7 @@ export const useApiBase = () => {
     const [accountList, setAccountList] = useState<TAuthData['account_list']>([]);
     const [authData, setAuthData] = useState<TAuthData | null>(null);
     const [activeLoginid, setActiveLoginid] = useState<string>('');
+    const previousLoginid = useRef<string>('');
 
     useEffect(() => {
         const connectionStatusSubscription = connectionStatus$.subscribe(status => {
@@ -33,8 +35,13 @@ export const useApiBase = () => {
             setAccountList(accountList);
         });
         const authDataSubscription = authData$.subscribe(authData => {
+            const nextLoginid = authData?.loginid ?? '';
+            if (previousLoginid.current && nextLoginid !== previousLoginid.current) {
+                lockRealTradingSession();
+            }
+            previousLoginid.current = nextLoginid;
             setAuthData(authData);
-            setActiveLoginid(authData?.loginid ?? '');
+            setActiveLoginid(nextLoginid);
         });
 
         return () => {
