@@ -13,6 +13,9 @@ describe('Digit analyser', () => {
         expect(result.evenCount).toBe(2);
         expect(result.oddCount).toBe(3);
         expect(result.lastDigit).toBe(9);
+        expect(result.frequencies[1].confidenceLow).toBeLessThan(result.frequencies[1].percentage);
+        expect(result.frequencies[1].confidenceHigh).toBeGreaterThan(result.frequencies[1].percentage);
+        expect(Number.isFinite(result.frequencies[1].zScore)).toBe(true);
     });
 
     it('builds a 10 by 10 transition matrix', () => {
