@@ -230,8 +230,6 @@ const RiskControl = observer(() => {
             </>}
         </main>
     );
-};
-
 });
 
 export default RiskControl;
