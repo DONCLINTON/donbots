@@ -303,30 +303,33 @@ export const recordRiskSettlement = (
 ): void => {
     if (!accountId || !contractId || !Number.isFinite(profit) || !Number.isFinite(stake)) return;
     try {
-    const settledKey = key(SETTLED_PREFIX, accountId, mode);
-    let settled: string[] = [];
-    try {
-        settled = JSON.parse(sessionStorage.getItem(settledKey) || '[]');
-    } catch {
-        settled = [];
-    }
-    if (settled.includes(contractId)) return;
+        const settledKey = key(SETTLED_PREFIX, accountId, mode);
+        let settled: string[] = [];
+        try {
+            settled = JSON.parse(sessionStorage.getItem(settledKey) || '[]');
+        } catch {
+            settled = [];
+        }
+        if (settled.includes(contractId)) return;
 
-    const snapshot = getSnapshot(accountId, mode);
-    const next = applySettledTrade(snapshot, profit, stake);
-    if (!writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000)) || !saveSnapshot(next)) {
+        const snapshot = getSnapshot(accountId, mode);
+        const next = applySettledTrade(snapshot, profit, stake);
+        if (!writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000)) || !saveSnapshot(next)) {
+            markPersistenceFault();
+            return;
+        }
+        appendAudit({
+            at: Date.now(),
+            accountId,
+            mode,
+            stake,
+            allowed: true,
+            code: 'SETTLED',
+            reason: `Contract ${contractId} settled with P/L ${profit}.`,
+        });
+    } catch {
         markPersistenceFault();
-        return;
     }
-    appendAudit({
-        at: Date.now(),
-        accountId,
-        mode,
-        stake,
-        allowed: true,
-        code: 'SETTLED',
-        reason: `Contract ${contractId} settled with P/L ${profit}.`,
-    });
 };
 
 export const haltRiskSession = (accountId: string, mode: TradingAccountMode): void => {
