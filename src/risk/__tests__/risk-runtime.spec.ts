@@ -84,6 +84,14 @@ describe('DONBOTS risk runtime gateway', () => {
         expect(isRiskSessionReconciled('CR100', 'real')).toBe(true);
     });
 
+    it('keeps an emergency halt active after a new browser session', () => {
+        haltRiskSession('VRTC100', 'demo');
+        sessionStorage.clear();
+        expect(getRiskDashboard('VRTC100', 'demo').snapshot?.halted).toBe(true);
+        resetRiskSession('VRTC100', 'demo');
+        expect(getRiskDashboard('VRTC100', 'demo').snapshot?.halted).toBe(true);
+    });
+
     it('supports manual halt and explicit reset', () => {
         haltRiskSession('VRTC100', 'demo');
         expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.1, 1000)).toThrow(/halted/);
