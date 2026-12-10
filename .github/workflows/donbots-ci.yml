@@ -1,4 +1,5 @@
 name: DONBOTS CI
+# Runs type safety, unit tests and production bundle verification.
 
 on:
   pull_request:
