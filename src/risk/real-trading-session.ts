@@ -16,6 +16,7 @@ export const isRealTradingSessionUnlocked = (accountId: string): boolean =>
     Boolean(accountId && unlockedAccountId === accountId);
 
 export const assertRealTradingSessionUnlocked = (accountId: string): void => {
+    if (unlockedAccountId && unlockedAccountId !== accountId) lockRealTradingSession();
     if (!isRealTradingSessionUnlocked(accountId)) {
         const error = new Error('Real trading is locked. Unlock real trading for this session before purchasing.');
         (error as Error & { code?: string }).code = 'DON_REAL_SESSION_LOCKED';
