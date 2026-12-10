@@ -24,7 +24,11 @@ const key = (prefix: string, accountId: string, mode: TradingAccountMode) =>
 const readJson = <T>(storage: Storage, storageKey: string, fallback: T): T => {
     try {
         const raw = storage.getItem(storageKey);
-        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
+        const base = fallback && typeof fallback === 'object' ? fallback : {};
+        return Object.assign({}, base, parsed) as T;
     } catch {
         return fallback;
     }
@@ -48,7 +52,7 @@ export const getRiskPolicy = (accountId: string, mode: TradingAccountMode): Risk
 export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, policy: RiskPolicy): void => {
     if (!accountId) throw new Error('Cannot save risk settings without an active account.');
     const values = Object.values(policy);
-    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxTradesPerSession <= 0) {
+    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxOpenExposure <= 0 || policy.maxSessionLoss <= 0 || policy.maxDailyLoss <= 0 || policy.maxConsecutiveLosses <= 0 || policy.maxTradesPerSession <= 0) {
         throw new Error('Risk limits must be valid non-negative numbers; stake and trade count must be greater than zero.');
     }
     writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy);
@@ -59,8 +63,8 @@ const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot 
     const stored = readJson<RiskSnapshot | null>(sessionStorage, storageKey, null);
     const snapshot = stored ?? createRiskSnapshot(accountId, mode);
     const day = todayUtc();
-    if ((snapshot as RiskSnapshot & { tradingDay?: string }).tradingDay !== day) {
-        (snapshot as RiskSnapshot & { tradingDay?: string }).tradingDay = day;
+    if (snapshot.tradingDay !== day) {
+        snapshot.tradingDay = day;
         snapshot.dailyProfit = 0;
     }
     return snapshot;
