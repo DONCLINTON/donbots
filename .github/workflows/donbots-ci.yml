@@ -2,6 +2,7 @@ name: DONBOTS CI
 # Runs type safety, unit tests and production bundle verification.
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
   push:
