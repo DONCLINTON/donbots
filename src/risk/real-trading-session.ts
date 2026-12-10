@@ -1,30 +1,19 @@
-const REAL_UNLOCK_KEY = 'donbots_real_trading_unlock';
+let unlockedAccountId: string | null = null;
 
+/**
+ * The unlock exists only in this JavaScript runtime. A page reload, new tab,
+ * browser restart, logout, or account change therefore starts locked.
+ */
 export const lockRealTradingSession = (): void => {
-    try {
-        sessionStorage.removeItem(REAL_UNLOCK_KEY);
-    } catch {
-        // If session storage is unavailable, real trading remains locked.
-    }
+    unlockedAccountId = null;
 };
 
 export const unlockRealTradingSession = (accountId: string): void => {
-    if (!accountId) return;
-    try {
-        sessionStorage.setItem(REAL_UNLOCK_KEY, accountId);
-    } catch {
-        // Fail closed: inability to persist the unlock must not enable live trading.
-    }
+    unlockedAccountId = accountId || null;
 };
 
-export const isRealTradingSessionUnlocked = (accountId: string): boolean => {
-    if (!accountId) return false;
-    try {
-        return sessionStorage.getItem(REAL_UNLOCK_KEY) === accountId;
-    } catch {
-        return false;
-    }
-};
+export const isRealTradingSessionUnlocked = (accountId: string): boolean =>
+    Boolean(accountId && unlockedAccountId === accountId);
 
 export const assertRealTradingSessionUnlocked = (accountId: string): void => {
     if (!isRealTradingSessionUnlocked(accountId)) {
