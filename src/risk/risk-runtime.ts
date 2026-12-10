@@ -21,19 +21,6 @@ type RiskAuditEntry = {
 const key = (prefix: string, accountId: string, mode: TradingAccountMode) =>
     `${prefix}:${mode}:${accountId}`;
 
-const readJson = <T>(storage: Storage, storageKey: string, fallback: T): T => {
-    try {
-        const raw = storage.getItem(storageKey);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
-        const base = fallback && typeof fallback === 'object' ? fallback : {};
-        return Object.assign({}, base, parsed) as T;
-    } catch {
-        return fallback;
-    }
-};
-
 const writeJson = (storage: Storage, storageKey: string, value: unknown): boolean => {
     try {
         storage.setItem(storageKey, JSON.stringify(value));
@@ -49,15 +36,34 @@ const markPersistenceFault = (): void => {
     try { sessionStorage.setItem(PERSISTENCE_FAULT_KEY, '1'); } catch { /* fail closed below */ }
 };
 
+const isValidPolicy = (policy: RiskPolicy): boolean => {
+    const values = Object.values(policy);
+    return values.every(value => Number.isFinite(value) && value >= 0) &&
+        policy.maxStake > 0 && policy.maxOpenExposure > 0 &&
+        policy.maxSessionLoss > 0 && policy.maxDailyLoss > 0 &&
+        Number.isInteger(policy.maxConsecutiveLosses) && policy.maxConsecutiveLosses > 0 &&
+        Number.isInteger(policy.maxTradesPerSession) && policy.maxTradesPerSession > 0 &&
+        Number.isInteger(policy.cooldownMs);
+};
+
 export const getRiskPolicy = (accountId: string, mode: TradingAccountMode): RiskPolicy => {
     if (!accountId) return { ...DEFAULT_RISK_POLICY };
-    return readJson(localStorage, key(POLICY_PREFIX, accountId, mode), { ...DEFAULT_RISK_POLICY });
+    try {
+        const raw = localStorage.getItem(key(POLICY_PREFIX, accountId, mode));
+        if (!raw) return { ...DEFAULT_RISK_POLICY };
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid risk policy format.');
+        const policy = { ...DEFAULT_RISK_POLICY, ...parsed } as RiskPolicy;
+        if (!isValidPolicy(policy)) throw new Error('Stored risk policy contains invalid limits.');
+        return policy;
+    } catch {
+        throw new Error('Risk policy storage is unavailable or corrupted. Trading is blocked until risk settings are repaired.');
+    }
 };
 
 export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, policy: RiskPolicy): void => {
     if (!accountId) throw new Error('Cannot save risk settings without an active account.');
-    const values = Object.values(policy);
-    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxOpenExposure <= 0 || policy.maxSessionLoss <= 0 || policy.maxDailyLoss <= 0 || !Number.isInteger(policy.maxConsecutiveLosses) || policy.maxConsecutiveLosses <= 0 || !Number.isInteger(policy.maxTradesPerSession) || policy.maxTradesPerSession <= 0 || !Number.isInteger(policy.cooldownMs)) {
+    if (!isValidPolicy(policy)) {
         throw new Error('Risk limits must be valid non-negative numbers; stake and trade count must be greater than zero.');
     }
     if (!writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy)) throw new Error('Risk settings could not be saved. Browser storage is unavailable.');
@@ -65,14 +71,38 @@ export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, poli
 
 const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot => {
     const storageKey = key(SNAPSHOT_PREFIX, accountId, mode);
-    const stored = readJson<RiskSnapshot | null>(sessionStorage, storageKey, null);
-    const snapshot = stored ?? createRiskSnapshot(accountId, mode);
-    const day = todayUtc();
-    if (snapshot.tradingDay !== day) {
-        snapshot.tradingDay = day;
-        snapshot.dailyProfit = 0;
+    let raw: string | null;
+    try {
+        raw = sessionStorage.getItem(storageKey);
+    } catch {
+        markPersistenceFault();
+        throw new Error('Risk session storage is unavailable. Purchase blocked.');
     }
-    return snapshot;
+    if (!raw) return createRiskSnapshot(accountId, mode);
+
+    try {
+        const parsed = JSON.parse(raw) as RiskSnapshot;
+        const numericFields = [
+            parsed.sessionStartedAt, parsed.sessionProfit, parsed.dailyProfit,
+            parsed.consecutiveLosses, parsed.tradesThisSession, parsed.openExposure,
+        ];
+        if (
+            !parsed || parsed.accountId !== accountId || parsed.mode !== mode ||
+            numericFields.some(value => !Number.isFinite(value)) ||
+            typeof parsed.halted !== 'boolean' ||
+            (parsed.lastPurchaseAt !== null && !Number.isFinite(parsed.lastPurchaseAt))
+        ) throw new Error('Risk snapshot validation failed.');
+
+        const day = todayUtc();
+        if (parsed.tradingDay !== day) {
+            parsed.tradingDay = day;
+            parsed.dailyProfit = 0;
+        }
+        return parsed;
+    } catch {
+        markPersistenceFault();
+        throw new Error('Risk session data is corrupted or belongs to another account. Purchase blocked.');
+    }
 };
 
 const saveSnapshot = (snapshot: RiskSnapshot): boolean =>
