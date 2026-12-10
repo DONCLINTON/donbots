@@ -3,10 +3,11 @@ import {
     isRealTradingSessionUnlocked,
     lockRealTradingSession,
     unlockRealTradingSession,
+    lockRealTradingSession,
 } from '../real-trading-session';
 
 describe('real trading session lock', () => {
-    beforeEach(() => sessionStorage.clear());
+    beforeEach(() => lockRealTradingSession());
 
     it('starts locked and requires an account-specific unlock', () => {
         expect(isRealTradingSessionUnlocked('CR123')).toBe(false);
