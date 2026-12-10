@@ -1,4 +1,4 @@
-import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase, reconcileRiskExposure, isRiskSessionReconciled, clearRiskSessionStorage } from '../risk-runtime';
+import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resumeRiskSession, resetRiskSession, releaseRejectedPurchase, reconcileRiskExposure, isRiskSessionReconciled, clearRiskSessionStorage } from '../risk-runtime';
 import { lockRealTradingSession, unlockRealTradingSession } from '../real-trading-session';
 
 describe('DONBOTS risk runtime gateway', () => {
@@ -96,6 +96,8 @@ describe('DONBOTS risk runtime gateway', () => {
         haltRiskSession('VRTC100', 'demo');
         expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.1, 1000)).toThrow(/halted/);
         resetRiskSession('VRTC100', 'demo');
+        expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.1, 1000)).toThrow(/halted/);
+        resumeRiskSession('VRTC100', 'demo');
         expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.1, 1000)).not.toThrow();
     });
 });
