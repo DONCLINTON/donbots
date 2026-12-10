@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { clearAuthInfo } from '@/external/deriv-core';
 import { useStore } from '@/hooks/useStore';
 import { ErrorLogger } from '@/utils/error-logger';
+import { lockRealTradingSession } from '@/risk/real-trading-session';
 
 /**
  * Custom hook to handle logout functionality
@@ -12,6 +13,7 @@ export const useLogout = () => {
     const { client } = useStore() ?? {};
 
     return useCallback(async () => {
+        lockRealTradingSession();
         try {
             // Call the client store logout method which clears all storage
             await client?.logout();
