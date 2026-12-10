@@ -177,6 +177,11 @@ const appendAudit = (entry: RiskAuditEntry): boolean => {
 export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountMode): boolean =>
     Boolean(accountId && reconciledAccounts.has(reconciliationKey(accountId, mode)));
 
+export const invalidateAllRiskReconciliations = (): void => {
+    reconciledAccounts.clear();
+    lockRealTradingSession();
+};
+
 export const invalidateRiskReconciliation = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     reconciledAccounts.delete(reconciliationKey(accountId, mode));
