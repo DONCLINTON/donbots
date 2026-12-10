@@ -16,6 +16,7 @@ export const createRiskSnapshot = (
     accountId,
     mode,
     sessionStartedAt: now,
+    tradingDay: new Date(now).toISOString().slice(0, 10),
     sessionProfit: 0,
     dailyProfit: 0,
     consecutiveLosses: 0,
