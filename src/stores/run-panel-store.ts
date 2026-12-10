@@ -489,6 +489,7 @@ export default class RunPanelStore {
                 disposeIsSocketOpenedListener = reaction(
                     () => client.loginid,
                     loginid => {
+                        if (isDemoAccount(loginid || '')) lockRealTradingSession();
                         if (loginid && this.is_running) {
                             // TODO: fix notifications
                             // notifications.addNotificationMessage(switch_account_notification());
