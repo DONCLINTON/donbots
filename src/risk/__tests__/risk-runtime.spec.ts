@@ -1,9 +1,10 @@
-import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase, reconcileRiskExposure, isRiskSessionReconciled } from '../risk-runtime';
+import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase, reconcileRiskExposure, isRiskSessionReconciled, clearRiskSessionStorage } from '../risk-runtime';
 import { lockRealTradingSession, unlockRealTradingSession } from '../real-trading-session';
 
 describe('DONBOTS risk runtime gateway', () => {
     beforeEach(() => {
         lockRealTradingSession();
+        clearRiskSessionStorage();
         sessionStorage.clear();
         localStorage.clear();
     });
