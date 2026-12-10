@@ -38,6 +38,12 @@ describe('DON Risk Engine', () => {
             .toMatchObject({ allowed: false, code: 'SESSION_LOSS' });
     });
 
+    it('rejects a stake that could push the session beyond its loss budget', () => {
+        const state = { ...createRiskSnapshot('CR123', 'real'), sessionProfit: -9.25 };
+        expect(evaluatePurchase({ accountId: 'CR123', mode: 'real', stake: 1, now: 1000 }, state, policy))
+            .toMatchObject({ allowed: false, code: 'SESSION_LOSS' });
+    });
+
     it('tracks exposure and applies settled P/L', () => {
         const state = recordPurchase(createRiskSnapshot('CR123', 'real'), 1, 2000);
         const settled = applySettledTrade(state, -1, 1);
