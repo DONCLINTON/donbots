@@ -71,7 +71,7 @@ export default Engine =>
                 });
 
                 if (!this.options.timeMachineEnabled) {
-                    return doUntilDone(action, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'], api_base).then(onSuccess);
+                    return doUntilDone(action, [], api_base, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']).then(onSuccess);
                 }
 
                 return recoverFromError(
@@ -94,7 +94,8 @@ export default Engine =>
                     },
                     ['PriceMoved', 'InvalidContractProposal', 'DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'],
                     delayIndex++,
-                    api_base
+                    api_base,
+                    ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']
                 ).then(onSuccess);
             }
             const trade_option = tradeOptionToBuy(contract_type, this.tradeOptions);
@@ -128,7 +129,8 @@ export default Engine =>
                 },
                 ['PriceMoved', 'InvalidContractProposal', 'DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'],
                 delayIndex++,
-                api_base
+                api_base,
+                ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']
             ).then(onSuccess);
         }
         getPurchaseReference = () => purchase_reference;
