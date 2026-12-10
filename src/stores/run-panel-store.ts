@@ -165,20 +165,6 @@ export default class RunPanelStore {
     };
 
     onRunButtonClick = async () => {
-        let timer_counter = 1;
-        if (window.sendRequestsStatistic) {
-            performance.clearMeasures();
-            // Log is sent every 10 seconds for 5 minutes
-            this.timer = setInterval(() => {
-                window.sendRequestsStatistic(true);
-                performance.clearMeasures();
-                if (timer_counter === 12) {
-                    clearInterval(this.timer as NodeJS.Timeout);
-                } else {
-                    timer_counter++;
-                }
-            }, 10000);
-        }
         const { summary_card } = this.root_store;
         const { client, ui } = this.core;
         const is_ios = mobileOSDetect() === 'iOS';
@@ -214,6 +200,20 @@ export default class RunPanelStore {
             return;
         }
 
+        let timer_counter = 1;
+        if (window.sendRequestsStatistic) {
+            performance.clearMeasures();
+            // Log is sent every 10 seconds for 5 minutes
+            this.timer = setInterval(() => {
+                window.sendRequestsStatistic(true);
+                performance.clearMeasures();
+                if (timer_counter === 12) {
+                    clearInterval(this.timer as NodeJS.Timeout);
+                } else {
+                    timer_counter++;
+                }
+            }, 10000);
+        }
         ui?.setAccountSwitcherDisabledMessage(
             localize(
                 'Account switching is disabled while your bot is running. Please stop your bot before switching accounts.'
