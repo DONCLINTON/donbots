@@ -7,7 +7,7 @@ import { useApiBase } from '@/hooks/useApiBase';
 import { isDemoAccount } from '@/utils/account-helpers';
 import {
     getRiskDashboard, saveRiskPolicy, haltRiskSession, resumeRiskSession, resetRiskSession,
-    reconcileRiskExposure, invalidateRiskReconciliation,
+    reconcileRiskExposure, invalidateRiskReconciliation, isRiskSessionReconciled,
 } from '@/risk/risk-runtime';
 import { isRealTradingSessionUnlocked, unlockRealTradingSession } from '@/risk/real-trading-session';
 import { RiskPolicy, TradingAccountMode } from '@/risk/risk.types';
@@ -170,7 +170,7 @@ const RiskControl = observer(() => {
         if (!activeLoginid || mode !== 'real') return;
         const accepted = window.confirm('Unlock REAL trading for this account for the current browser session? Real trades can lose money. Risk limits must be configured and understood before proceeding.');
         if (!accepted) return;
-        if (!reconciled) { setNotice('Reconcile the Deriv portfolio before unlocking real trading.'); return; }
+        if (!isRiskSessionReconciled(activeLoginid, mode)) { setNotice('Reconcile the Deriv portfolio before unlocking real trading.'); return; }
         unlockRealTradingSession(activeLoginid);
         setNotice('Real trading unlocked for this account until this browser session ends or you switch accounts.');
         refresh();
