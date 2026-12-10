@@ -14,6 +14,7 @@ export type RiskSnapshot = {
     accountId: string;
     mode: TradingAccountMode;
     sessionStartedAt: number;
+    tradingDay: string;
     sessionProfit: number;
     dailyProfit: number;
     consecutiveLosses: number;
