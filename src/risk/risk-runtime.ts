@@ -173,8 +173,8 @@ export const releaseRejectedPurchase = (
     stake: number,
     reasonCode: string
 ): void => {
-    const ambiguous = ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady', 'ConnectionClosed'];
-    if (!accountId || !Number.isFinite(stake) || stake <= 0 || ambiguous.includes(reasonCode)) return;
+    const definitiveRejections = ['RateLimit', 'MarketIsClosed', 'PriceMoved', 'InvalidContractProposal', 'InvalidContractType', 'InvalidContractDuration', 'InvalidContractBarrier', 'InvalidAmount', 'InvalidSymbol', 'InvalidCurrency', 'InsufficientBalance'];
+    if (!accountId || !Number.isFinite(stake) || stake <= 0 || !definitiveRejections.includes(reasonCode)) return;
     const snapshot = getSnapshot(accountId, mode);
     const next = {
         ...snapshot,
