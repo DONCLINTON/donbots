@@ -5,6 +5,7 @@ import { doUntilDone, getUUID, recoverFromError, tradeOptionToBuy } from '../uti
 import { purchaseSuccessful } from './state/actions';
 import { BEFORE_PURCHASE } from './state/constants';
 import { isDemoAccount } from '@/utils/account-helpers';
+import { lockRealTradingSession } from '@/risk/real-trading-session';
 import { authorizeAndReservePurchase, releaseRejectedPurchase } from '@/risk/risk-runtime';
 
 let delayIndex = 0;
@@ -23,6 +24,7 @@ export default Engine =>
             const sendPurchase = request => {
                 const activeAccountId = api_base.account_id || this.accountInfo?.loginid || '';
                 if (!api_base.api) throw new Error('Deriv connection is unavailable; purchase blocked.');
+                if (isDemoAccount(activeAccountId)) lockRealTradingSession();
                 if (!riskReservationMade) {
                     const mode = isDemoAccount(activeAccountId) ? 'demo' : 'real';
                     riskStake = Number(request.price);
