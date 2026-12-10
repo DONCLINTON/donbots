@@ -17,6 +17,7 @@ import './app-root.scss';
 
 const Layout = lazy(() => import('../components/layout'));
 const AppRoot = lazy(() => import('./app-root'));
+const Intelligence = lazy(() => import('../pages/intelligence'));
 
 /**
  * Component wrapper to handle language URL parameter
@@ -59,6 +60,7 @@ const router = createBrowserRouter(
             <Route index element={<AppRoot />} />
             {/* App Builder embeds the template at /preview — render the same app shell */}
             <Route path='preview' element={<AppRoot />} />
+            <Route path='intelligence' element={<Intelligence />} />
         </Route>
     ),
     { basename: routerBasename }
