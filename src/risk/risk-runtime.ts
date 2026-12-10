@@ -6,7 +6,6 @@ const POLICY_PREFIX = 'donbots_risk_policy_v1';
 const SNAPSHOT_PREFIX = 'donbots_risk_snapshot_v1';
 const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
-const DAY = 24 * 60 * 60 * 1000;
 
 type RiskAuditEntry = {
     at: number;
@@ -34,11 +33,12 @@ const readJson = <T>(storage: Storage, storageKey: string, fallback: T): T => {
     }
 };
 
-const writeJson = (storage: Storage, storageKey: string, value: unknown): void => {
+const writeJson = (storage: Storage, storageKey: string, value: unknown): boolean => {
     try {
         storage.setItem(storageKey, JSON.stringify(value));
+        return true;
     } catch {
-        // If browser storage is unavailable, this session cannot claim persistence.
+        return false;
     }
 };
 
@@ -52,10 +52,10 @@ export const getRiskPolicy = (accountId: string, mode: TradingAccountMode): Risk
 export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, policy: RiskPolicy): void => {
     if (!accountId) throw new Error('Cannot save risk settings without an active account.');
     const values = Object.values(policy);
-    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxOpenExposure <= 0 || policy.maxSessionLoss <= 0 || policy.maxDailyLoss <= 0 || policy.maxConsecutiveLosses <= 0 || policy.maxTradesPerSession <= 0) {
+    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxOpenExposure <= 0 || policy.maxSessionLoss <= 0 || policy.maxDailyLoss <= 0 || !Number.isInteger(policy.maxConsecutiveLosses) || policy.maxConsecutiveLosses <= 0 || !Number.isInteger(policy.maxTradesPerSession) || policy.maxTradesPerSession <= 0 || !Number.isInteger(policy.cooldownMs)) {
         throw new Error('Risk limits must be valid non-negative numbers; stake and trade count must be greater than zero.');
     }
-    writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy);
+    if (!writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy)) throw new Error('Risk settings could not be saved. Browser storage is unavailable.');
 };
 
 const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot => {
@@ -70,14 +70,13 @@ const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot 
     return snapshot;
 };
 
-const saveSnapshot = (snapshot: RiskSnapshot): void => {
+const saveSnapshot = (snapshot: RiskSnapshot): boolean =>
     writeJson(sessionStorage, key(SNAPSHOT_PREFIX, snapshot.accountId, snapshot.mode), {
         ...snapshot,
         tradingDay: todayUtc(),
     });
-};
 
-const appendAudit = (entry: RiskAuditEntry): void => {
+const appendAudit = (entry: RiskAuditEntry): boolean => {
     const storageKey = key(AUDIT_PREFIX, entry.accountId, entry.mode);
     let entries: RiskAuditEntry[] = [];
     try {
@@ -85,7 +84,7 @@ const appendAudit = (entry: RiskAuditEntry): void => {
     } catch {
         entries = [];
     }
-    writeJson(sessionStorage, storageKey, [entry, ...entries].slice(0, 300));
+    return writeJson(sessionStorage, storageKey, [entry, ...entries].slice(0, 300));
 };
 
 export const authorizeAndReservePurchase = (
@@ -101,7 +100,7 @@ export const authorizeAndReservePurchase = (
     const policy = getRiskPolicy(accountId, mode);
     const decision = evaluatePurchase({ accountId, mode, stake, now }, snapshot, policy);
 
-    appendAudit({
+    if (!appendAudit({
         at: now,
         accountId,
         mode,
@@ -109,7 +108,7 @@ export const authorizeAndReservePurchase = (
         allowed: decision.allowed,
         code: decision.allowed ? 'APPROVED' : decision.code,
         reason: decision.allowed ? 'Purchase reserved within configured limits.' : decision.reason,
-    });
+    })) throw new Error('Risk audit storage unavailable. Purchase blocked.');
 
     if (!decision.allowed) {
         const error = new Error(decision.reason);
@@ -118,7 +117,7 @@ export const authorizeAndReservePurchase = (
     }
 
     const next = recordPurchase(snapshot, stake, now);
-    saveSnapshot(next);
+    if (!saveSnapshot(next)) throw new Error('Risk session storage unavailable. Purchase blocked.');
     return next;
 };
 
@@ -141,7 +140,7 @@ export const recordRiskSettlement = (
 
     const snapshot = getSnapshot(accountId, mode);
     const next = applySettledTrade(snapshot, profit, stake);
-    saveSnapshot(next);
+    if (!saveSnapshot(next)) return;
     writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000));
     appendAudit({
         at: Date.now(),
@@ -157,21 +156,21 @@ export const recordRiskSettlement = (
 export const haltRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const snapshot = getSnapshot(accountId, mode);
-    saveSnapshot({ ...snapshot, halted: true });
+    if (!saveSnapshot({ ...snapshot, halted: true })) throw new Error('Risk session storage unavailable; halt state could not be persisted.');
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: false, code: 'MANUAL_HALT', reason: 'Risk session manually halted.' });
 };
 
 export const resumeRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const snapshot = getSnapshot(accountId, mode);
-    saveSnapshot({ ...snapshot, halted: false });
+    if (!saveSnapshot({ ...snapshot, halted: false })) throw new Error('Risk session storage unavailable; resume state could not be persisted.');
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'MANUAL_RESUME', reason: 'Risk session manually resumed.' });
 };
 
 export const resetRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const fresh = createRiskSnapshot(accountId, mode);
-    saveSnapshot(fresh);
+    if (!saveSnapshot(fresh)) throw new Error('Risk session storage unavailable; counters were not reset.');
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'SESSION_RESET', reason: 'Risk counters reset by user.' });
 };
 
