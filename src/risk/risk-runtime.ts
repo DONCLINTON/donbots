@@ -6,6 +6,7 @@ const POLICY_PREFIX = 'donbots_risk_policy_v1';
 const SNAPSHOT_PREFIX = 'donbots_risk_snapshot_v1';
 const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
+const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
 type RiskAuditEntry = {
     at: number;
@@ -43,6 +44,10 @@ const writeJson = (storage: Storage, storageKey: string, value: unknown): boolea
 };
 
 const todayUtc = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+
+const markPersistenceFault = (): void => {
+    try { sessionStorage.setItem(PERSISTENCE_FAULT_KEY, '1'); } catch { /* fail closed below */ }
+};
 
 export const getRiskPolicy = (accountId: string, mode: TradingAccountMode): RiskPolicy => {
     if (!accountId) return { ...DEFAULT_RISK_POLICY };
@@ -94,6 +99,11 @@ export const authorizeAndReservePurchase = (
     now = Date.now()
 ): RiskSnapshot => {
     if (!accountId) throw new Error('No active Deriv account ID. Purchase blocked.');
+    try {
+        if (sessionStorage.getItem(PERSISTENCE_FAULT_KEY) === '1') throw new Error('Risk storage is in an unsafe state. Reset the application session and reconcile open contracts before trading.');
+    } catch {
+        throw new Error('Risk storage is unavailable. Purchase blocked.');
+    }
     if (mode === 'real') assertRealTradingSessionUnlocked(accountId);
 
     const snapshot = getSnapshot(accountId, mode);
@@ -108,7 +118,10 @@ export const authorizeAndReservePurchase = (
         allowed: decision.allowed,
         code: decision.allowed ? 'APPROVED' : decision.code,
         reason: decision.allowed ? 'Purchase reserved within configured limits.' : decision.reason,
-    })) throw new Error('Risk audit storage unavailable. Purchase blocked.');
+    })) {
+        markPersistenceFault();
+        throw new Error('Risk audit storage unavailable. Purchase blocked.');
+    }
 
     if (!decision.allowed) {
         const error = new Error(decision.reason);
@@ -117,7 +130,10 @@ export const authorizeAndReservePurchase = (
     }
 
     const next = recordPurchase(snapshot, stake, now);
-    if (!saveSnapshot(next)) throw new Error('Risk session storage unavailable. Purchase blocked.');
+    if (!saveSnapshot(next)) {
+        markPersistenceFault();
+        throw new Error('Risk session storage unavailable. Purchase blocked.');
+    }
     return next;
 };
 
@@ -140,8 +156,10 @@ export const recordRiskSettlement = (
 
     const snapshot = getSnapshot(accountId, mode);
     const next = applySettledTrade(snapshot, profit, stake);
-    if (!saveSnapshot(next)) return;
-    writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000));
+    if (!writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000)) || !saveSnapshot(next)) {
+        markPersistenceFault();
+        return;
+    }
     appendAudit({
         at: Date.now(),
         accountId,
@@ -156,21 +174,21 @@ export const recordRiskSettlement = (
 export const haltRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const snapshot = getSnapshot(accountId, mode);
-    if (!saveSnapshot({ ...snapshot, halted: true })) throw new Error('Risk session storage unavailable; halt state could not be persisted.');
+    if (!saveSnapshot({ ...snapshot, halted: true })) { markPersistenceFault(); throw new Error('Risk session storage unavailable; halt state could not be persisted.'); }
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: false, code: 'MANUAL_HALT', reason: 'Risk session manually halted.' });
 };
 
 export const resumeRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const snapshot = getSnapshot(accountId, mode);
-    if (!saveSnapshot({ ...snapshot, halted: false })) throw new Error('Risk session storage unavailable; resume state could not be persisted.');
+    if (!saveSnapshot({ ...snapshot, halted: false })) { markPersistenceFault(); throw new Error('Risk session storage unavailable; resume state could not be persisted.'); }
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'MANUAL_RESUME', reason: 'Risk session manually resumed.' });
 };
 
 export const resetRiskSession = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     const fresh = createRiskSnapshot(accountId, mode);
-    if (!saveSnapshot(fresh)) throw new Error('Risk session storage unavailable; counters were not reset.');
+    if (!saveSnapshot(fresh)) { markPersistenceFault(); throw new Error('Risk session storage unavailable; counters were not reset.'); }
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'SESSION_RESET', reason: 'Risk counters reset by user.' });
 };
 
