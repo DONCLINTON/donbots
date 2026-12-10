@@ -133,14 +133,14 @@ const Intelligence = () => {
                     <div className='don-panel__heading'><div><span>01 / DISTRIBUTION</span><h2>Digit frequency map</h2></div><small>BASELINE: 10% EACH</small></div>
                     <div className='don-digit-grid'>
                         {analysis.frequencies.map(item => (
-                            <div className='don-digit' key={item.digit}>
+                            <div className='don-digit' key={item.digit} title={`95% Wilson interval: ${item.confidenceLow.toFixed(1)}%–${item.confidenceHigh.toFixed(1)}%. Baseline inside interval: ${item.baselineInsideConfidenceInterval ? 'yes' : 'no'}.`}>
                                 <div className='don-digit__top'><b>{item.digit}</b><span>{item.percentage.toFixed(1)}%</span></div>
                                 <div className='don-digit__track'><i style={{ height: `${Math.max(3, item.count / maxCount * 100)}%` }} /></div>
-                                <small>{item.count} hits</small>
+                                <small>{item.count} hits · z {item.zScore.toFixed(2)}</small>
                             </div>
                         ))}
                     </div>
-                    <p className='don-panel__note'>Observed frequencies describe this sample only. A low-frequency digit is not “due” to appear next.</p>
+                    <p className='don-panel__note'>Observed frequencies describe this sample only. Z-scores and 95% Wilson intervals are exploratory, per-digit statistics; they are not predictive signals. A low-frequency digit is not “due” to appear next.</p>
                 </article>
 
                 <article className='don-panel'>
