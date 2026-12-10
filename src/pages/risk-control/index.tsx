@@ -69,9 +69,13 @@ const RiskControl = () => {
 
     const reset = () => {
         if (!activeLoginid || !window.confirm('Reset this account session risk counters? This does not close existing contracts.')) return;
-        resetRiskSession(activeLoginid, mode);
-        setNotice('Risk counters reset. Open contracts remain subject to settlement tracking.');
-        refresh();
+        try {
+            resetRiskSession(activeLoginid, mode);
+            setNotice('Risk counters reset.');
+            refresh();
+        } catch (error) {
+            setNotice(error instanceof Error ? error.message : 'Unable to reset risk counters.');
+        }
     };
 
     const unlock = () => {
