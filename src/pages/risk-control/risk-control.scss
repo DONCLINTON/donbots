@@ -21,3 +21,10 @@
 .don-risk__empty{margin-top:20px;padding:24px;border:1px solid #1c3542;color:#91a7b3}
 @media(max-width:850px){.don-risk__grid{grid-template-columns:1fr}.don-risk__metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.don-risk__header{display:grid}.don-risk__fields{grid-template-columns:1fr}.don-risk__account{gap:16px}.don-risk__unlock{margin-left:0!important;width:100%}.don-risk__audit-row{grid-template-columns:70px 90px 1fr;gap:6px}.don-risk__audit-row span{overflow-wrap:anywhere}}
+
+.don-risk__reconcile{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:-4px 0 14px;padding:14px 16px;background:#0b1922;border:1px solid #285363}
+.don-risk__reconcile>div{display:grid;gap:6px;min-width:0}
+.don-risk__reconcile span{font-size:9px;letter-spacing:1.4px;color:#55cbd8}
+.don-risk__reconcile strong{font-size:11px;color:#dce8f2;overflow-wrap:anywhere}
+.don-risk__reconcile small{font-size:10px;color:#7f98a7;line-height:1.5}
+@media(max-width:560px){.don-risk__reconcile{align-items:stretch;flex-direction:column}.don-risk__reconcile button{width:100%}}
