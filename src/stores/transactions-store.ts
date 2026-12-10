@@ -8,6 +8,8 @@ import { TContractInfo } from '../components/summary/summary-card.types';
 import { transaction_elements } from '../constants/transactions';
 import { getStoredItemsByKey, getStoredItemsByUser, setStoredItemsByKey } from '../utils/session-storage';
 import RootStore from './root-store';
+import { isDemoAccount } from '@/utils/account-helpers';
+import { recordRiskSettlement } from '@/risk/risk-runtime';
 
 type TTransaction = {
     type: string;
@@ -126,6 +128,16 @@ export default class TransactionsStore {
             exit_tick_time: data.exit_tick_time && formatDate(data.exit_tick_time, 'YYYY-M-D HH:mm:ss [GMT]'),
             profit: is_completed ? data.profit : 0,
         };
+
+        if (is_completed && data.contract_id && current_account) {
+            recordRiskSettlement(
+                current_account,
+                isDemoAccount(current_account) ? 'demo' : 'real',
+                String(data.contract_id),
+                Number(data.profit) || 0,
+                Number(data.buy_price) || 0
+            );
+        }
 
         if (!this.elements[current_account]) {
             this.elements = {
