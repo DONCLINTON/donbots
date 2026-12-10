@@ -121,13 +121,13 @@ const Intelligence = () => {
                 <label>
                     OVER DIGIT
                     <select value={overThreshold} onChange={event => setOverThreshold(Number(event.target.value))}>
-                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>OVER {digit} (>{digit})</option>)}
+                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>OVER {digit} (above {digit})</option>)}
                     </select>
                 </label>
                 <label>
                     UNDER DIGIT
                     <select value={underThreshold} onChange={event => setUnderThreshold(Number(event.target.value))}>
-                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>UNDER {digit} (<{digit})</option>)}
+                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>UNDER {digit} (below {digit})</option>)}
                     </select>
                 </label>
                 <div className='don-intel__stream-state'>
