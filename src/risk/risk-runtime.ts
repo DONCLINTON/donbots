@@ -8,7 +8,8 @@ const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
 const DAILY_PREFIX = 'donbots_risk_daily_v1';
 const EXPOSURE_PREFIX = 'donbots_risk_exposure_v1';
-const RECONCILED_PREFIX = 'donbots_risk_reconciled_v1';
+const reconciledAccounts = new Set<string>();
+const reconciliationKey = (accountId: string, mode: TradingAccountMode) => key('risk-reconciled', accountId, mode);
 const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
 type RiskAuditEntry = {
@@ -173,22 +174,12 @@ const appendAudit = (entry: RiskAuditEntry): boolean => {
     return writeJson(sessionStorage, storageKey, [entry, ...entries].slice(0, 300));
 };
 
-export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountMode): boolean => {
-    if (!accountId) return false;
-    try {
-        return sessionStorage.getItem(key(RECONCILED_PREFIX, accountId, mode)) === '1';
-    } catch {
-        return false;
-    }
-};
+export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountMode): boolean =>
+    Boolean(accountId && reconciledAccounts.has(reconciliationKey(accountId, mode)));
 
 export const invalidateRiskReconciliation = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
-    try {
-        sessionStorage.removeItem(key(RECONCILED_PREFIX, accountId, mode));
-    } catch {
-        markPersistenceFault();
-    }
+    reconciledAccounts.delete(reconciliationKey(accountId, mode));
 };
 
 export const reconcileRiskExposure = (
@@ -215,12 +206,7 @@ export const reconcileRiskExposure = (
         markPersistenceFault();
         throw new Error('Unable to persist reconciled open exposure. Trading remains blocked.');
     }
-    try {
-        sessionStorage.setItem(key(RECONCILED_PREFIX, accountId, mode), '1');
-    } catch {
-        markPersistenceFault();
-        throw new Error('Unable to persist reconciliation status. Trading remains blocked.');
-    }
+    reconciledAccounts.add(reconciliationKey(accountId, mode));
     appendAudit({
         at: Date.now(),
         accountId,
