@@ -72,6 +72,7 @@ const RiskControl = observer(() => {
 
         invalidateRiskReconciliation(activeLoginid, mode);
         setReconciled(false);
+        setUnlocked(false);
         setReconciliationStatus('REQUESTING OPEN POSITIONS');
         const requestId = Date.now();
         let completed = false;
