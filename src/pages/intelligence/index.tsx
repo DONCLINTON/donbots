@@ -54,8 +54,9 @@ const Intelligence = () => {
             const tick = data.tick;
             if (tick?.symbol !== symbol) return;
 
-            const quote = String(tick.quote);
-            const digit = extractLastDigit(quote);
+            const precision = Number.isInteger(tick.pip_size) ? tick.pip_size : 0;
+            const quote = precision > 0 ? Number(tick.quote).toFixed(precision) : String(tick.quote);
+            const digit = extractLastDigit(quote, precision);
             if (digit === null) return;
 
             subscriptionId = data?.subscription?.id || subscriptionId;
