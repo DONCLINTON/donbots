@@ -182,6 +182,15 @@ export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountM
     }
 };
 
+export const invalidateRiskReconciliation = (accountId: string, mode: TradingAccountMode): void => {
+    if (!accountId) return;
+    try {
+        sessionStorage.removeItem(key(RECONCILED_PREFIX, accountId, mode));
+    } catch {
+        markPersistenceFault();
+    }
+};
+
 export const reconcileRiskExposure = (
     accountId: string,
     mode: TradingAccountMode,
