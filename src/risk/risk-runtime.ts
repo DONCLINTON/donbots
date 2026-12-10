@@ -8,6 +8,7 @@ const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
 const DAILY_PREFIX = 'donbots_risk_daily_v1';
 const EXPOSURE_PREFIX = 'donbots_risk_exposure_v1';
+const RECONCILED_PREFIX = 'donbots_risk_reconciled_v1';
 const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
 type RiskAuditEntry = {
@@ -172,6 +173,57 @@ const appendAudit = (entry: RiskAuditEntry): boolean => {
     return writeJson(sessionStorage, storageKey, [entry, ...entries].slice(0, 300));
 };
 
+export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountMode): boolean => {
+    if (!accountId) return false;
+    try {
+        return sessionStorage.getItem(key(RECONCILED_PREFIX, accountId, mode)) === '1';
+    } catch {
+        return false;
+    }
+};
+
+export const reconcileRiskExposure = (
+    accountId: string,
+    mode: TradingAccountMode,
+    contracts: Array<{ contract_id: string | number; buy_price: number }>
+): number => {
+    if (!accountId) throw new Error('Cannot reconcile without an active account.');
+    const contractIds = new Set<string>();
+    let exposure = 0;
+    for (const contract of contracts) {
+        const contractId = String(contract.contract_id ?? '');
+        const stake = Number(contract.buy_price);
+        if (!contractId || !Number.isFinite(stake) || stake < 0) {
+            throw new Error('Deriv returned an invalid open-contract record. Risk reconciliation aborted.');
+        }
+        if (contractIds.has(contractId)) continue;
+        contractIds.add(contractId);
+        exposure += stake;
+    }
+    const snapshot = getSnapshot(accountId, mode);
+    const next = { ...snapshot, openExposure: exposure };
+    if (!saveSnapshot(next)) {
+        markPersistenceFault();
+        throw new Error('Unable to persist reconciled open exposure. Trading remains blocked.');
+    }
+    try {
+        sessionStorage.setItem(key(RECONCILED_PREFIX, accountId, mode), '1');
+    } catch {
+        markPersistenceFault();
+        throw new Error('Unable to persist reconciliation status. Trading remains blocked.');
+    }
+    appendAudit({
+        at: Date.now(),
+        accountId,
+        mode,
+        stake: exposure,
+        allowed: true,
+        code: 'PORTFOLIO_RECONCILED',
+        reason: `Deriv portfolio reconciled: ${contractIds.size} open contract(s), exposure ${exposure}.`,
+    });
+    return exposure;
+};
+
 export const authorizeAndReservePurchase = (
     accountId: string,
     mode: TradingAccountMode,
@@ -184,7 +236,10 @@ export const authorizeAndReservePurchase = (
     } catch {
         throw new Error('Risk storage is unavailable. Purchase blocked.');
     }
-    if (mode === 'real') assertRealTradingSessionUnlocked(accountId);
+    if (mode === 'real') {
+        assertRealTradingSessionUnlocked(accountId);
+        if (!isRiskSessionReconciled(accountId, mode)) throw new Error('Risk reconciliation required. Open Risk Control Center and reconcile open Deriv contracts before trading.');
+    }
 
     const snapshot = getSnapshot(accountId, mode);
     const policy = getRiskPolicy(accountId, mode);
@@ -305,7 +360,7 @@ export const resetRiskSession = (accountId: string, mode: TradingAccountMode): v
 };
 
 export const getRiskDashboard = (accountId: string, mode: TradingAccountMode) => {
-    if (!accountId) return { snapshot: null, policy: { ...DEFAULT_RISK_POLICY }, audit: [] as RiskAuditEntry[] };
+    if (!accountId) return { snapshot: null, policy: { ...DEFAULT_RISK_POLICY }, audit: [] as RiskAuditEntry[], reconciled: false };
     const storageKey = key(AUDIT_PREFIX, accountId, mode);
     let audit: RiskAuditEntry[] = [];
     try {
@@ -313,7 +368,7 @@ export const getRiskDashboard = (accountId: string, mode: TradingAccountMode) =>
     } catch {
         audit = [];
     }
-    return { snapshot: getSnapshot(accountId, mode), policy: getRiskPolicy(accountId, mode), audit };
+    return { snapshot: getSnapshot(accountId, mode), policy: getRiskPolicy(accountId, mode), audit, reconciled: isRiskSessionReconciled(accountId, mode) };
 };
 
 export const clearRiskSessionStorage = (): void => {
