@@ -61,7 +61,7 @@ export default Engine =>
             if (this.is_proposal_subscription_required) {
                 const { id, askPrice } = this.selectProposal(contract_type);
 
-                const action = () => sendPurchase({ buy: id, price: askPrice });
+                const action = () => sendPurchase({ buy: id, price: askPrice, passthrough: { purchase_reference: this.getPurchaseReference() } });
 
                 this.isSold = false;
 
@@ -71,7 +71,7 @@ export default Engine =>
                 });
 
                 if (!this.options.timeMachineEnabled) {
-                    return doUntilDone(action).then(onSuccess);
+                    return doUntilDone(action, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'], api_base).then(onSuccess);
                 }
 
                 return recoverFromError(
@@ -92,11 +92,13 @@ export default Engine =>
                             }
                         });
                     },
-                    ['PriceMoved', 'InvalidContractProposal'],
-                    delayIndex++
+                    ['PriceMoved', 'InvalidContractProposal', 'DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'],
+                    delayIndex++,
+                    api_base
                 ).then(onSuccess);
             }
             const trade_option = tradeOptionToBuy(contract_type, this.tradeOptions);
+            trade_option.passthrough = { purchase_reference: this.getPurchaseReference() };
             const action = () => sendPurchase(trade_option);
 
             this.isSold = false;
@@ -124,8 +126,9 @@ export default Engine =>
                         }
                     });
                 },
-                ['PriceMoved', 'InvalidContractProposal'],
-                delayIndex++
+                ['PriceMoved', 'InvalidContractProposal', 'DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'],
+                delayIndex++,
+                api_base
             ).then(onSuccess);
         }
         getPurchaseReference = () => purchase_reference;
