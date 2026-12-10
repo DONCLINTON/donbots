@@ -9,7 +9,6 @@ const SETTLED_PREFIX = 'donbots_risk_settled_v1';
 const DAILY_PREFIX = 'donbots_risk_daily_v1';
 const EXPOSURE_PREFIX = 'donbots_risk_exposure_v1';
 const reconciledAccounts = new Set<string>();
-const reconciliationKey = (accountId: string, mode: TradingAccountMode) => key('risk-reconciled', accountId, mode);
 const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
 type RiskAuditEntry = {
@@ -24,6 +23,7 @@ type RiskAuditEntry = {
 
 const key = (prefix: string, accountId: string, mode: TradingAccountMode) =>
     `${prefix}:${mode}:${accountId}`;
+const reconciliationKey = (accountId: string, mode: TradingAccountMode) => key('risk-reconciled', accountId, mode);
 
 const writeJson = (storage: Storage, storageKey: string, value: unknown): boolean => {
     try {
