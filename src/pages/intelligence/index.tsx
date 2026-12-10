@@ -51,7 +51,10 @@ const Intelligence = () => {
         addEvent(`REQUEST /ticks subscribe symbol=${symbol}`);
 
         const listener = api_base.api.onMessage().subscribe(({ data }: any) => {
-            if (data?.msg_type !== 'tick' || data?.error || data?.req_id !== requestId) return;
+            if (data?.msg_type !== 'tick' || data?.error) return;
+            if (data.req_id !== undefined && data.req_id !== requestId) return;
+            if (subscriptionId && data?.subscription?.id && data.subscription.id !== subscriptionId) return;
+            if (data.req_id === undefined && !subscriptionId) return;
             const tick = data.tick;
             if (tick?.symbol !== symbol) return;
 
