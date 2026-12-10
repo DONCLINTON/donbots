@@ -5,7 +5,7 @@ import { doUntilDone, getUUID, recoverFromError, tradeOptionToBuy } from '../uti
 import { purchaseSuccessful } from './state/actions';
 import { BEFORE_PURCHASE } from './state/constants';
 import { isDemoAccount } from '@/utils/account-helpers';
-import { authorizeAndReservePurchase } from '@/risk/risk-runtime';
+import { authorizeAndReservePurchase, releaseRejectedPurchase } from '@/risk/risk-runtime';
 
 let delayIndex = 0;
 let purchase_reference;
@@ -19,15 +19,29 @@ export default Engine =>
             }
 
             let riskReservationMade = false;
+            let riskStake = 0;
             const sendPurchase = request => {
                 const activeAccountId = api_base.account_id || this.accountInfo?.loginid || '';
                 if (!api_base.api) throw new Error('Deriv connection is unavailable; purchase blocked.');
                 if (!riskReservationMade) {
                     const mode = isDemoAccount(activeAccountId) ? 'demo' : 'real';
-                    authorizeAndReservePurchase(activeAccountId, mode, Number(request.price));
+                    riskStake = Number(request.price);
+                    authorizeAndReservePurchase(activeAccountId, mode, riskStake);
                     riskReservationMade = true;
                 }
                 return api_base.api.send(request);
+            };
+            const handlePurchaseFailure = error => {
+                const code = error?.error?.code ?? error?.name ?? 'UNKNOWN';
+                if (riskReservationMade) {
+                    releaseRejectedPurchase(
+                        api_base.account_id || this.accountInfo?.loginid || '',
+                        isDemoAccount(api_base.account_id || this.accountInfo?.loginid || '') ? 'demo' : 'real',
+                        riskStake,
+                        code
+                    );
+                }
+                throw error;
             };
 
             const onSuccess = response => {
@@ -96,7 +110,7 @@ export default Engine =>
                     delayIndex++,
                     api_base,
                     ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']
-                ).then(onSuccess);
+                ).then(onSuccess).catch(handlePurchaseFailure);
             }
             const trade_option = tradeOptionToBuy(contract_type, this.tradeOptions);
             trade_option.passthrough = { purchase_reference: this.getPurchaseReference() };
@@ -131,7 +145,7 @@ export default Engine =>
                 delayIndex++,
                 api_base,
                 ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']
-            ).then(onSuccess);
+            ).then(onSuccess).catch(handlePurchaseFailure);
         }
         getPurchaseReference = () => purchase_reference;
         regeneratePurchaseReference = () => {
