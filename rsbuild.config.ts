@@ -62,6 +62,8 @@ export default defineConfig({
       '@/utils': path.resolve(__dirname, './src/utils'),
       '@/constants': path.resolve(__dirname, './src/constants'),
       '@/stores': path.resolve(__dirname, './src/stores'),
+      '@/risk': path.resolve(__dirname, './src/risk'),
+      '@/intelligence': path.resolve(__dirname, './src/intelligence'),
     },
   },
   output: {

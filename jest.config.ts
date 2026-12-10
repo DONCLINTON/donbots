@@ -103,6 +103,8 @@ const config: Config = {
         '^@/constants/(.*)$': '<rootDir>/src/constants/$1',
         '^@/hooks/(.*)$': '<rootDir>/src/hooks/$1',
         '^@/stores/(.*)$': '<rootDir>/src/stores/$1',
+        '^@/risk/(.*)$': '<rootDir>/src/risk/$1',
+        '^@/intelligence/(.*)$': '<rootDir>/src/intelligence/$1',
         '^@/pages/(.*)$': '<rootDir>/src/pages/$1',
         '^@/services/(.*)$': '<rootDir>/src/services/$1',
     },

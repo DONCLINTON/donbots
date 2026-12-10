@@ -16,6 +16,9 @@ import { Buy, ProposalOpenContract } from '@deriv/api-types';
 import { TStores } from '@deriv/stores/types';
 import { localize } from '@deriv-com/translations';
 import { TDbot } from 'Types';
+import { isDemoAccount } from '@/utils/account-helpers';
+import { lockRealTradingSession, unlockRealTradingSession, isRealTradingSessionUnlocked } from '@/risk/real-trading-session';
+import { isRiskSessionReconciled } from '@/risk/risk-runtime';
 import RootStore from './root-store';
 
 export type TContractState = {
@@ -68,6 +71,7 @@ export default class RunPanelStore {
             showStopMultiplierContractDialog: action,
             showLoginDialog: action,
             showRealAccountDialog: action,
+            showRiskReconciliationDialog: action,
             showClearStatDialog: action,
             showIncompatibleStrategyDialog: action,
             showContractUpdateErrorDialog: action,
@@ -161,20 +165,6 @@ export default class RunPanelStore {
     };
 
     onRunButtonClick = async () => {
-        let timer_counter = 1;
-        if (window.sendRequestsStatistic) {
-            performance.clearMeasures();
-            // Log is sent every 10 seconds for 5 minutes
-            this.timer = setInterval(() => {
-                window.sendRequestsStatistic(true);
-                performance.clearMeasures();
-                if (timer_counter === 12) {
-                    clearInterval(this.timer as NodeJS.Timeout);
-                } else {
-                    timer_counter++;
-                }
-            }, 10000);
-        }
         const { summary_card } = this.root_store;
         const { client, ui } = this.core;
         const is_ios = mobileOSDetect() === 'iOS';
@@ -182,6 +172,17 @@ export default class RunPanelStore {
         this.dbot.unHighlightAllBlocks();
         if (!client.is_logged_in) {
             this.showLoginDialog();
+            return;
+        }
+
+        const activeAccountId = client.loginid || '';
+        if (isDemoAccount(activeAccountId)) {
+            lockRealTradingSession();
+        } else if (!isRiskSessionReconciled(activeAccountId, 'real')) {
+            this.showRiskReconciliationDialog();
+            return;
+        } else if (!isRealTradingSessionUnlocked(activeAccountId)) {
+            this.showRealAccountDialog();
             return;
         }
 
@@ -199,6 +200,20 @@ export default class RunPanelStore {
             return;
         }
 
+        let timer_counter = 1;
+        if (window.sendRequestsStatistic) {
+            performance.clearMeasures();
+            // Log is sent every 10 seconds for 5 minutes
+            this.timer = setInterval(() => {
+                window.sendRequestsStatistic(true);
+                performance.clearMeasures();
+                if (timer_counter === 12) {
+                    clearInterval(this.timer as NodeJS.Timeout);
+                } else {
+                    timer_counter++;
+                }
+            }, 10000);
+        }
         ui?.setAccountSwitcherDisabledMessage(
             localize(
                 'Account switching is disabled while your bot is running. Please stop your bot before switching accounts.'
@@ -393,12 +408,33 @@ export default class RunPanelStore {
         this.is_dialog_open = true;
     };
 
-    showRealAccountDialog = () => {
+    showRiskReconciliationDialog = () => {
         this.onOkButtonClick = this.onCloseDialog;
-        this.onCancelButtonClick = null;
+        this.onCancelButtonClick = this.onCloseDialog;
         this.dialog_options = {
-            title: localize("Deriv Bot isn't quite ready for real accounts"),
-            message: localize('Please switch to your demo account to run your Deriv Bot.'),
+            title: localize('Risk reconciliation required'),
+            message: localize('Before real trading can be unlocked, open Risk Control Center and reconcile your Deriv portfolio so existing open contracts are included in the exposure limit.'),
+            ok_button_text: localize('Understood'),
+            dismissable: false,
+            is_closed_on_cancel: false,
+        };
+        this.is_dialog_open = true;
+    };
+
+    showRealAccountDialog = () => {
+        const accountId = this.core?.client?.loginid || '';
+        this.onOkButtonClick = () => {
+            unlockRealTradingSession(accountId);
+            this.onCloseDialog();
+        };
+        this.onCancelButtonClick = this.onCloseDialog;
+        this.dialog_options = {
+            title: localize('Unlock real trading for this session?'),
+            message: localize('Real trades can lose money. Confirm only if you understand the risk controls and want to enable real purchases for this account until this session ends.'),
+            ok_button_text: localize('Unlock real trading'),
+            cancel_button_text: localize('Stay locked'),
+            dismissable: false,
+            is_closed_on_cancel: false,
         };
         this.is_dialog_open = true;
     };
@@ -471,6 +507,7 @@ export default class RunPanelStore {
                 disposeIsSocketOpenedListener = reaction(
                     () => client.loginid,
                     loginid => {
+                        if (loginid) lockRealTradingSession();
                         if (loginid && this.is_running) {
                             // TODO: fix notifications
                             // notifications.addNotificationMessage(switch_account_notification());

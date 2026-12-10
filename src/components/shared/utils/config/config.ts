@@ -110,7 +110,9 @@ export const generateOAuthURL = async (prompt?: string): Promise<string> => {
         };
 
         // Static referral link (fallback for direct visits without affiliate click)
-        const referralLink = process.env.NEXT_PUBLIC_DERIV_REFERRAL_LINK;
+        const referralLink =
+            process.env.NEXT_PUBLIC_DERIV_REFERRAL_LINK ||
+            (prompt === 'registration' ? 'https://t.deriv.link?t=6S9DSTJ5TCG8' : undefined);
         if (referralLink) {
             const referral = parseReferralLink(referralLink);
             if (referral) {

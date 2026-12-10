@@ -1,0 +1,53 @@
+name: DONBOTS CI
+# Runs type safety, unit tests and production bundle verification.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/donbots-risk-intelligence]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type check
+        id: typecheck
+        continue-on-error: true
+        run: set -o pipefail; npm run type-check 2>&1 | tee typecheck.log
+      - name: Unit tests
+        id: tests
+        continue-on-error: true
+        run: set -o pipefail; npm test -- --runInBand --coverage=false 2>&1 | tee tests.log
+      - name: Production build
+        id: build
+        continue-on-error: true
+        run: set -o pipefail; npm run build 2>&1 | tee build.log
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: donbots-ci-diagnostics
+          path: |
+            typecheck.log
+            tests.log
+            build.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Enforce verification result
+        if: always()
+        run: |
+          if [ "${{ steps.typecheck.outcome }}" != "success" ] || [ "${{ steps.tests.outcome }}" != "success" ] || [ "${{ steps.build.outcome }}" != "success" ]; then
+            echo "DONBOTS verification failed. Download the donbots-ci-diagnostics artifact for detailed logs."
+            exit 1
+          fi

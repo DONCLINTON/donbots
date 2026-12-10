@@ -1,0 +1,41 @@
+.don-intel{min-height:100vh;padding:28px clamp(16px,3vw,44px) 36px;background:#080d13;color:#dce8f2;font-family:Inter,ui-monospace,monospace}
+.don-intel__header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:1px solid #1b303b;padding-bottom:24px}
+.don-intel__eyebrow,.don-panel__heading span{font-size:10px;letter-spacing:2px;color:#49d7e8}
+.don-intel h1{font-size:clamp(25px,3vw,38px);letter-spacing:-1px;margin:9px 0 5px;color:#f1f7fb}
+.don-intel__header p{margin:0;color:#8195a5;font-size:13px}
+.don-intel__connection{border:1px solid #633f36;color:#ffad78;padding:10px 13px;font-size:10px;letter-spacing:1px;white-space:nowrap}
+.don-intel__connection.is-live{border-color:#1d665c;color:#68e2bd}
+.don-intel__pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px;box-shadow:0 0 12px currentColor}
+.don-intel__toolbar{display:flex;align-items:end;gap:14px;flex-wrap:wrap;padding:18px 0}
+.don-intel__toolbar label{display:grid;gap:7px;color:#668293;font-size:9px;letter-spacing:1.4px}
+.don-intel select{min-width:180px;background:#0d1821;color:#dce8f2;border:1px solid #25404e;padding:10px 12px;border-radius:2px}
+.don-intel__stream-state{display:grid;gap:7px;padding:0 15px;border-left:1px solid #203541}
+.don-intel__stream-state span,.don-intel__metrics article span{font-size:9px;letter-spacing:1.2px;color:#668293}
+.don-intel__stream-state strong{font-size:12px;color:#67d8e7}
+.don-intel__metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:8px 0 16px}
+.don-intel__metrics article,.don-panel{background:linear-gradient(145deg,#0d1821,#0a121a);border:1px solid #1c3542}
+.don-intel__metrics article{padding:15px;display:grid;gap:7px}
+.don-intel__metrics strong{font-size:25px;color:#f0f7fa;font-weight:600}
+.don-intel__metrics small{font-size:10px;color:#62c8d7}
+.don-intel__grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}
+.don-panel{padding:18px;min-width:0}
+.don-panel__heading{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:18px}
+.don-panel__heading h2{font-size:15px;margin:6px 0 0;color:#e9f3f7}
+.don-panel__heading>small{font-size:9px;color:#577383;white-space:nowrap}
+.don-digit-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}
+.don-digit{min-width:0;text-align:center}
+.don-digit__top{display:grid;gap:4px}.don-digit__top b{font-size:17px;color:#eaf6f9}.don-digit__top span,.don-digit small{font-size:9px;color:#829aa8}
+.don-digit__track{height:110px;background:#101f29;border:1px solid #1b3642;display:flex;align-items:end;margin:9px 0 6px}
+.don-digit__track i{display:block;width:100%;background:linear-gradient(0deg,#168ca3,#56e0e8);min-height:2px}
+.don-panel__note{font-size:10px;line-height:1.6;color:#829aa8;border-top:1px solid #1c3542;padding-top:12px;margin:16px 0 0}
+.don-tape{display:grid;gap:1px;max-height:220px;overflow:auto}
+.don-tape>div{display:grid;grid-template-columns:45px 1fr 25px;align-items:center;padding:8px;background:#0b151e;font-size:11px}
+.don-tape span{color:#5d7888}.don-tape b{font-weight:500;color:#dce9ee}.don-tape em{font-style:normal;color:#55dce8;text-align:right;font-weight:700}.don-tape p{color:#718895;font-size:12px}
+.don-matrix{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;overflow:auto}
+.don-matrix>*{font-size:9px;text-align:center;padding:5px 0;min-width:0}
+.don-matrix b{color:#63d3df;background:#10232d}.don-matrix span{background:#0b151e;color:#8ea5b1}.don-matrix__corner{font-size:7px;color:#587383;display:flex;align-items:center}
+.don-console{background:#060b10;border:1px solid #182b36;padding:12px;min-height:220px;max-height:260px;overflow:auto}
+.don-console p{font-size:10px;color:#80c8cf;line-height:1.5;margin:0 0 7px;overflow-wrap:anywhere}
+.don-intel__footer{padding-top:18px;color:#4f6b7b;font-size:9px;letter-spacing:1px}
+@media(max-width:900px){.don-intel__metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.don-intel__grid{grid-template-columns:1fr}.don-digit-grid{gap:3px}.don-digit__track{height:75px}}
+@media(max-width:540px){.don-intel__header{display:grid}.don-intel__connection{justify-self:start}.don-intel__metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.don-intel__toolbar label{flex:1;min-width:140px}.don-intel select{min-width:0;width:100%}.don-intel__stream-state{padding:0 8px}.don-digit__top span{font-size:8px}.don-digit small{font-size:8px}}
