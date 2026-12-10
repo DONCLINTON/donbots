@@ -77,7 +77,6 @@ export const applySettledTrade = (
         sessionProfit: snapshot.sessionProfit + profit,
         dailyProfit: snapshot.dailyProfit + profit,
         consecutiveLosses: profit < 0 ? snapshot.consecutiveLosses + 1 : profit > 0 ? 0 : snapshot.consecutiveLosses,
-        tradesThisSession: snapshot.tradesThisSession + 1,
         openExposure: Math.max(0, snapshot.openExposure - stake),
     };
 };
@@ -85,5 +84,6 @@ export const applySettledTrade = (
 export const recordPurchase = (snapshot: RiskSnapshot, stake: number, now = Date.now()): RiskSnapshot => ({
     ...snapshot,
     openExposure: snapshot.openExposure + stake,
+    tradesThisSession: snapshot.tradesThisSession + 1,
     lastPurchaseAt: now,
 });
