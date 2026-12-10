@@ -85,7 +85,7 @@ export default Engine =>
                 });
 
                 if (!this.options.timeMachineEnabled) {
-                    return doUntilDone(action, [], api_base, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']).then(onSuccess);
+                    return doUntilDone(action, [], api_base, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']).then(onSuccess).catch(handlePurchaseFailure);
                 }
 
                 return recoverFromError(
@@ -124,7 +124,7 @@ export default Engine =>
             });
 
             if (!this.options.timeMachineEnabled) {
-                return doUntilDone(action, [], api_base, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']).then(onSuccess);
+                return doUntilDone(action, [], api_base, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady']).then(onSuccess).catch(handlePurchaseFailure);
             }
 
             return recoverFromError(
