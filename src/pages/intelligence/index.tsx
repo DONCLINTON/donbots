@@ -44,13 +44,14 @@ const Intelligence = () => {
         }
 
         let subscriptionId: string | undefined;
+        const requestId = Date.now();
         setDigits([]);
         setQuotes([]);
         setSubscriptionState('CONNECTING');
         addEvent(`REQUEST /ticks subscribe symbol=${symbol}`);
 
         const listener = api_base.api.onMessage().subscribe(({ data }: any) => {
-            if (data?.msg_type !== 'tick' || data?.error) return;
+            if (data?.msg_type !== 'tick' || data?.error || data?.req_id !== requestId) return;
             const tick = data.tick;
             if (tick?.symbol !== symbol) return;
 
@@ -65,7 +66,7 @@ const Intelligence = () => {
             setQuotes(current => [quote, ...current].slice(0, 12));
         });
 
-        api_base.api.send({ ticks: symbol, subscribe: 1 });
+        api_base.api.send({ ticks: symbol, subscribe: 1, req_id: requestId });
 
         return () => {
             listener?.unsubscribe?.();
