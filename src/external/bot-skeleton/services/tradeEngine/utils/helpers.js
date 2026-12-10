@@ -138,50 +138,58 @@ const getBackoffDelayInMs = (error_obj, delay_index) => {
     const max_delay = 15;
     const next_delay_in_seconds = Math.min(base_delay * delay_index, max_delay);
 
-    const { error = {}, msg_type = '', echo_req = {} } = error_obj;
-    const { code = '', message = '' } = error;
-    let message_to_print = '';
-    const trade_type_block = Blockly.derivWorkspace
-        .getAllBlocks(true)
-        .find(block => block.type === 'trade_definition_tradetype');
-    const selected_trade_type = trade_type_block?.getFieldValue('TRADETYPECAT_LIST') || '';
-    const { TRADE_TYPE_CATEGORY_NAMES } = config();
+    const { error = {}, msg_type = '', echo_req = {} } = error_obj || {};
+    const code = error.code || error_obj?.name || 'UnknownError';
+    const message = error.message || error_obj?.message || '';
+    const requestType = msg_type || error.msg_type || 'unknown';
+    const requestedSymbol =
+        echo_req.ticks_history || echo_req.underlying_symbol || echo_req.symbol || '';
+    const tradeTypeBlock =
+        typeof Blockly !== 'undefined' && Blockly.derivWorkspace
+            ? Blockly.derivWorkspace
+                  .getAllBlocks(true)
+                  .find(block => block.type === 'trade_definition_tradetype')
+            : undefined;
+    const selectedTradeType = tradeTypeBlock?.getFieldValue('TRADETYPECAT_LIST') || '';
+    const { TRADE_TYPE_CATEGORY_NAMES = {} } = config();
 
-    if (code) {
-        const error_details = {
-            message_type: error.msg_type,
-            delay: next_delay_in_seconds,
-            request: echo_req?.req_id,
-            message: message || localize('The market is closed'),
-            trade_type: TRADE_TYPE_CATEGORY_NAMES?.[selected_trade_type] ?? '',
-        };
+    const errorDetails = {
+        message_type: requestType,
+        delay: next_delay_in_seconds,
+        request: echo_req.req_id,
+        message: message || localize('No additional message supplied by Deriv'),
+        trade_type: TRADE_TYPE_CATEGORY_NAMES[selectedTradeType] ?? '',
+    };
 
-        switch (code) {
-            case 'RateLimit':
-                message_to_print = getLocalizedErrorMessage('RateLimit', error_details);
-                break;
-            case 'DisconnectError':
-                message_to_print = getLocalizedErrorMessage('DisconnectError', error_details);
-                break;
-            case 'MarketIsClosed':
-                message_to_print = getLocalizedErrorMessage('MarketIsClosed', error_details);
-                break;
-
-            default:
-                message_to_print = getLocalizedErrorMessage('RequestFailed', {
-                    message_type: msg_type || localize('unknown'),
-                    delay: next_delay_in_seconds,
-                });
-                break;
-        }
-    } else {
-        message_to_print = getLocalizedErrorMessage('RequestFailed', {
-            message_type: msg_type || localize('unknown'),
-            delay: next_delay_in_seconds,
-        });
+    let messageToPrint;
+    switch (error.code) {
+        case 'RateLimit':
+            messageToPrint = getLocalizedErrorMessage('RateLimit', errorDetails);
+            break;
+        case 'DisconnectError':
+            messageToPrint = getLocalizedErrorMessage('DisconnectError', errorDetails);
+            break;
+        case 'MarketIsClosed':
+            messageToPrint = getLocalizedErrorMessage('MarketIsClosed', errorDetails);
+            break;
+        default:
+            messageToPrint = getLocalizedErrorMessage('RequestFailed', {
+                message_type: requestType,
+                delay: next_delay_in_seconds,
+            });
+            break;
     }
 
-    logError(message_to_print);
+    // Keep the existing retry message, but expose the server details that were
+    // previously hidden behind the generic "Request failed" journal entry.
+    const diagnosticParts = [
+        `API error: ${code}`,
+        `request: ${requestType}`,
+        requestedSymbol ? `symbol: ${requestedSymbol}` : '',
+        message ? `details: ${message}` : '',
+        echo_req.req_id !== undefined ? `request id: ${echo_req.req_id}` : '',
+    ].filter(Boolean);
+    logError(`${messageToPrint} — ${diagnosticParts.join(' | ')}`);
 
     return next_delay_in_seconds * 1000;
 };
