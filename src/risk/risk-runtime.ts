@@ -369,6 +369,7 @@ export const getRiskDashboard = (accountId: string, mode: TradingAccountMode) =>
 };
 
 export const clearRiskSessionStorage = (): void => {
+    reconciledAccounts.clear();
     try {
         Object.keys(sessionStorage).filter(k => k.startsWith('donbots_risk_')).forEach(k => sessionStorage.removeItem(k));
     } catch {
