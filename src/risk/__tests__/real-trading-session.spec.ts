@@ -3,7 +3,6 @@ import {
     isRealTradingSessionUnlocked,
     lockRealTradingSession,
     unlockRealTradingSession,
-    lockRealTradingSession,
 } from '../real-trading-session';
 
 describe('real trading session lock', () => {
