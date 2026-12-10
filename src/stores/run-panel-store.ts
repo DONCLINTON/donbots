@@ -71,6 +71,7 @@ export default class RunPanelStore {
             showStopMultiplierContractDialog: action,
             showLoginDialog: action,
             showRealAccountDialog: action,
+            showRiskReconciliationDialog: action,
             showClearStatDialog: action,
             showIncompatibleStrategyDialog: action,
             showContractUpdateErrorDialog: action,
