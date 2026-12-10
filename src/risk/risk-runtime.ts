@@ -276,25 +276,22 @@ export const releaseRejectedPurchase = (
 ): void => {
     const definitiveRejections = ['RateLimit', 'MarketIsClosed', 'PriceMoved', 'InvalidContractProposal', 'InvalidContractType', 'InvalidContractDuration', 'InvalidContractBarrier', 'InvalidAmount', 'InvalidSymbol', 'InvalidCurrency', 'InsufficientBalance'];
     if (!accountId || !Number.isFinite(stake) || stake <= 0 || !definitiveRejections.includes(reasonCode)) return;
-    const snapshot = getSnapshot(accountId, mode);
-    const next = {
-        ...snapshot,
-        openExposure: Math.max(0, snapshot.openExposure - stake),
-        tradesThisSession: Math.max(0, snapshot.tradesThisSession - 1),
-    };
-    if (!saveSnapshot(next)) {
+    try {
+        const snapshot = getSnapshot(accountId, mode);
+        const next = {
+            ...snapshot,
+            openExposure: Math.max(0, snapshot.openExposure - stake),
+            tradesThisSession: Math.max(0, snapshot.tradesThisSession - 1),
+        };
+        if (!saveSnapshot(next)) { markPersistenceFault(); return; }
+        appendAudit({
+            at: Date.now(), accountId, mode, stake, allowed: false,
+            code: 'REJECTED_RELEASED',
+            reason: `Definitive rejection (${reasonCode}); reserved exposure released.`,
+        });
+    } catch {
         markPersistenceFault();
-        return;
     }
-    appendAudit({
-        at: Date.now(),
-        accountId,
-        mode,
-        stake,
-        allowed: false,
-        code: 'REJECTED_RELEASED',
-        reason: `Definitive rejection (${reasonCode}); reserved exposure released.`,
-    });
 };
 
 export const recordRiskSettlement = (
@@ -305,6 +302,7 @@ export const recordRiskSettlement = (
     stake: number
 ): void => {
     if (!accountId || !contractId || !Number.isFinite(profit) || !Number.isFinite(stake)) return;
+    try {
     const settledKey = key(SETTLED_PREFIX, accountId, mode);
     let settled: string[] = [];
     try {
