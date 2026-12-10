@@ -44,10 +44,10 @@ export const evaluatePurchase = (
     if (snapshot.openExposure + intent.stake > policy.maxOpenExposure) {
         return deny('MAX_EXPOSURE', 'The purchase would exceed the open-exposure limit.');
     }
-    if (snapshot.sessionProfit <= -Math.abs(policy.maxSessionLoss)) {
+    if (snapshot.sessionProfit - intent.stake < -Math.abs(policy.maxSessionLoss)) {
         return deny('SESSION_LOSS', 'The session loss limit has been reached.');
     }
-    if (snapshot.dailyProfit <= -Math.abs(policy.maxDailyLoss)) {
+    if (snapshot.dailyProfit - intent.stake < -Math.abs(policy.maxDailyLoss)) {
         return deny('DAILY_LOSS', 'The daily loss limit has been reached.');
     }
     if (snapshot.consecutiveLosses >= policy.maxConsecutiveLosses) {
