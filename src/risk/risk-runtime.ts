@@ -1,6 +1,6 @@
 import { applySettledTrade, createRiskSnapshot, evaluatePurchase, recordPurchase } from './risk-engine';
 import { DEFAULT_RISK_POLICY, RiskPolicy, RiskSnapshot, TradingAccountMode } from './risk.types';
-import { assertRealTradingSessionUnlocked } from './real-trading-session';
+import { assertRealTradingSessionUnlocked, lockRealTradingSession } from './real-trading-session';
 
 const POLICY_PREFIX = 'donbots_risk_policy_v1';
 const SNAPSHOT_PREFIX = 'donbots_risk_snapshot_v1';
@@ -180,6 +180,7 @@ export const isRiskSessionReconciled = (accountId: string, mode: TradingAccountM
 export const invalidateRiskReconciliation = (accountId: string, mode: TradingAccountMode): void => {
     if (!accountId) return;
     reconciledAccounts.delete(reconciliationKey(accountId, mode));
+    lockRealTradingSession();
 };
 
 export const reconcileRiskExposure = (
