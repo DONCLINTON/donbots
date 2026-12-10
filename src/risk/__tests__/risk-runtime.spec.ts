@@ -1,4 +1,4 @@
-import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession } from '../risk-runtime';
+import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase } from '../risk-runtime';
 import { lockRealTradingSession, unlockRealTradingSession } from '../real-trading-session';
 
 describe('DONBOTS risk runtime gateway', () => {
@@ -26,6 +26,20 @@ describe('DONBOTS risk runtime gateway', () => {
             maxConsecutiveLosses: 2, maxTradesPerSession: 4, cooldownMs: 0,
         });
         expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.5, 1000)).toThrow();
+    });
+
+    it('releases reservations for known definitive rejections but retains ambiguous outcomes', () => {
+        authorizeAndReservePurchase('VRTC100', 'demo', 0.5, 1000);
+        releaseRejectedPurchase('VRTC100', 'demo', 0.5, 'MarketIsClosed');
+        let snapshot = getRiskDashboard('VRTC100', 'demo').snapshot;
+        expect(snapshot?.openExposure).toBe(0);
+        expect(snapshot?.tradesThisSession).toBe(0);
+
+        authorizeAndReservePurchase('VRTC100', 'demo', 0.5, 2000);
+        releaseRejectedPurchase('VRTC100', 'demo', 0.5, 'DisconnectError');
+        snapshot = getRiskDashboard('VRTC100', 'demo').snapshot;
+        expect(snapshot?.openExposure).toBe(0.5);
+        expect(snapshot?.tradesThisSession).toBe(1);
     });
 
     it('updates P/L and releases reserved exposure once per settled contract', () => {
