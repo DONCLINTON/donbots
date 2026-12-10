@@ -167,6 +167,35 @@ export const authorizeAndReservePurchase = (
     return next;
 };
 
+export const releaseRejectedPurchase = (
+    accountId: string,
+    mode: TradingAccountMode,
+    stake: number,
+    reasonCode: string
+): void => {
+    const ambiguous = ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady', 'ConnectionClosed'];
+    if (!accountId || !Number.isFinite(stake) || stake <= 0 || ambiguous.includes(reasonCode)) return;
+    const snapshot = getSnapshot(accountId, mode);
+    const next = {
+        ...snapshot,
+        openExposure: Math.max(0, snapshot.openExposure - stake),
+        tradesThisSession: Math.max(0, snapshot.tradesThisSession - 1),
+    };
+    if (!saveSnapshot(next)) {
+        markPersistenceFault();
+        return;
+    }
+    appendAudit({
+        at: Date.now(),
+        accountId,
+        mode,
+        stake,
+        allowed: false,
+        code: 'REJECTED_RELEASED',
+        reason: `Definitive rejection (${reasonCode}); reserved exposure released.`,
+    });
+};
+
 export const recordRiskSettlement = (
     accountId: string,
     mode: TradingAccountMode,
