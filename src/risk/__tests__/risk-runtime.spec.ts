@@ -52,6 +52,23 @@ describe('DONBOTS risk runtime gateway', () => {
         expect(snapshot?.openExposure).toBe(0);
     });
 
+    it('preserves daily P/L and open exposure across a new browser session', () => {
+        authorizeAndReservePurchase('VRTC100', 'demo', 0.5, 1000);
+        recordRiskSettlement('VRTC100', 'demo', 'C-DAY', -0.5, 0.5);
+        sessionStorage.clear();
+        const dashboard = getRiskDashboard('VRTC100', 'demo');
+        expect(dashboard.snapshot?.dailyProfit).toBe(-0.5);
+        expect(dashboard.snapshot?.openExposure).toBe(0);
+        expect(dashboard.snapshot?.sessionProfit).toBe(0);
+    });
+
+    it('carries unsettled exposure into a fresh browser session', () => {
+        authorizeAndReservePurchase('VRTC100', 'demo', 0.5, 1000);
+        sessionStorage.clear();
+        const dashboard = getRiskDashboard('VRTC100', 'demo');
+        expect(dashboard.snapshot?.openExposure).toBe(0.5);
+    });
+
     it('supports manual halt and explicit reset', () => {
         haltRiskSession('VRTC100', 'demo');
         expect(() => authorizeAndReservePurchase('VRTC100', 'demo', 0.1, 1000)).toThrow(/halted/);
