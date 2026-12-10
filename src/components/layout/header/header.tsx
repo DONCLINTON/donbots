@@ -248,6 +248,9 @@ const AppHeader = observer(() => {
                     <Button tertiary onClick={() => navigate('/intelligence')}>
                         <Localize i18n_default_text='Scanner' />
                     </Button>
+                    <Button tertiary onClick={() => navigate('/risk-control')}>
+                        <Localize i18n_default_text='Risk Control' />
+                    </Button>
                     {renderAccountSection('right')}
                 </Wrapper>
             </Header>
