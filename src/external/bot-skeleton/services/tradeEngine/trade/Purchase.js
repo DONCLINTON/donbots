@@ -4,6 +4,8 @@ import { contractStatus, info, log } from '../utils/broadcast';
 import { doUntilDone, getUUID, recoverFromError, tradeOptionToBuy } from '../utils/helpers';
 import { purchaseSuccessful } from './state/actions';
 import { BEFORE_PURCHASE } from './state/constants';
+import { isDemoAccount } from '@/utils/account-helpers';
+import { assertRealTradingSessionUnlocked, lockRealTradingSession } from '@/risk/real-trading-session';
 
 let delayIndex = 0;
 let purchase_reference;
@@ -15,6 +17,17 @@ export default Engine =>
             if (this.store.getState().scope !== BEFORE_PURCHASE) {
                 return Promise.resolve();
             }
+
+            const sendPurchase = request => {
+                const activeAccountId = api_base.account_id || this.accountInfo?.loginid || '';
+                if (isDemoAccount(activeAccountId)) {
+                    lockRealTradingSession();
+                } else {
+                    assertRealTradingSessionUnlocked(activeAccountId);
+                }
+                if (!api_base.api) throw new Error('Deriv connection is unavailable; purchase blocked.');
+                return api_base.api.send(request);
+            };
 
             const onSuccess = response => {
                 // Don't unnecessarily send a forget request for a purchased contract.
@@ -47,7 +60,7 @@ export default Engine =>
             if (this.is_proposal_subscription_required) {
                 const { id, askPrice } = this.selectProposal(contract_type);
 
-                const action = () => api_base.api.send({ buy: id, price: askPrice });
+                const action = () => sendPurchase({ buy: id, price: askPrice });
 
                 this.isSold = false;
 
@@ -83,7 +96,7 @@ export default Engine =>
                 ).then(onSuccess);
             }
             const trade_option = tradeOptionToBuy(contract_type, this.tradeOptions);
-            const action = () => api_base.api.send(trade_option);
+            const action = () => sendPurchase(trade_option);
 
             this.isSold = false;
 
