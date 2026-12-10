@@ -90,7 +90,7 @@ function App() {
                 const codeVerifier = localStorage.getItem('deriv_code_verifier') || undefined;
 
                 const authInfo = await handleOAuthCallback(window.location.href, {
-                    clientId: process.env.NEXT_PUBLIC_DERIV_APP_ID || '36544',
+                    clientId: process.env.NEXT_PUBLIC_DERIV_APP_ID,
                     redirectUri: window.location.origin,
                     scopes: 'trade',
                     codeVerifier: codeVerifier, // Securely hands over the PKCE proof string
