@@ -16,6 +16,8 @@ import { Buy, ProposalOpenContract } from '@deriv/api-types';
 import { TStores } from '@deriv/stores/types';
 import { localize } from '@deriv-com/translations';
 import { TDbot } from 'Types';
+import { isDemoAccount } from '@/utils/account-helpers';
+import { lockRealTradingSession, unlockRealTradingSession, isRealTradingSessionUnlocked } from '@/risk/real-trading-session';
 import RootStore from './root-store';
 
 export type TContractState = {
@@ -182,6 +184,14 @@ export default class RunPanelStore {
         this.dbot.unHighlightAllBlocks();
         if (!client.is_logged_in) {
             this.showLoginDialog();
+            return;
+        }
+
+        const activeAccountId = client.loginid || '';
+        if (isDemoAccount(activeAccountId)) {
+            lockRealTradingSession();
+        } else if (!isRealTradingSessionUnlocked(activeAccountId)) {
+            this.showRealAccountDialog();
             return;
         }
 
@@ -394,11 +404,19 @@ export default class RunPanelStore {
     };
 
     showRealAccountDialog = () => {
-        this.onOkButtonClick = this.onCloseDialog;
-        this.onCancelButtonClick = null;
+        const accountId = this.core?.client?.loginid || '';
+        this.onOkButtonClick = () => {
+            unlockRealTradingSession(accountId);
+            this.onCloseDialog();
+        };
+        this.onCancelButtonClick = this.onCloseDialog;
         this.dialog_options = {
-            title: localize("Deriv Bot isn't quite ready for real accounts"),
-            message: localize('Please switch to your demo account to run your Deriv Bot.'),
+            title: localize('Unlock real trading for this session?'),
+            message: localize('Real trades can lose money. Confirm only if you understand the risk controls and want to enable real purchases for this account until this session ends.'),
+            ok_button_text: localize('Unlock real trading'),
+            cancel_button_text: localize('Stay locked'),
+            dismissable: false,
+            is_closed_on_cancel: false,
         };
         this.is_dialog_open = true;
     };
