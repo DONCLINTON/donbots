@@ -54,7 +54,7 @@ const Intelligence = () => {
             const tick = data.tick;
             if (tick?.symbol !== symbol) return;
 
-            const precision = Number.isInteger(tick.pip_size) ? tick.pip_size : 0;
+            const precision = Number.isInteger(api_base.pip_sizes?.[symbol]) ? api_base.pip_sizes[symbol] : 0;
             const quote = precision > 0 ? Number(tick.quote).toFixed(precision) : String(tick.quote);
             const digit = extractLastDigit(quote, precision);
             if (digit === null) return;
