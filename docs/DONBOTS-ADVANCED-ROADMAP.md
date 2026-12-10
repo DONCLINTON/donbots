@@ -21,4 +21,4 @@ DONBOTS remains a Deriv-connected Blockly bot builder. This upgrade extends the 
 - A digit-frequency deviation does not imply that a digit is due to appear.
 
 ## Current implementation note
-The initial pure TypeScript risk engine and digit-analysis library are isolated modules. They are not yet wired into the Deriv purchase service or a visible workstation screen. Real trading must remain unavailable until the execution-boundary and session-lock phases are integrated and tested.
+The TypeScript risk engine and digit-analysis library are implemented as isolated modules with unit tests. The digit scanner is available at `/intelligence` and subscribes to the Deriv tick stream. A session-scoped real-account unlock is enforced at the Deriv Bot purchase service and revoked on logout or switching to demo. However, the risk engine itself is not yet wired into purchase decisions, persistent risk snapshots and settlement reconciliation are not implemented, and other possible execution routes still require audit. CI/build and end-to-end tests have not yet been run. Do not treat live trading as fully risk-managed or merge this branch until those gaps are closed.
