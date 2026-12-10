@@ -18,6 +18,7 @@ import { localize } from '@deriv-com/translations';
 import { TDbot } from 'Types';
 import { isDemoAccount } from '@/utils/account-helpers';
 import { lockRealTradingSession, unlockRealTradingSession, isRealTradingSessionUnlocked } from '@/risk/real-trading-session';
+import { isRiskSessionReconciled } from '@/risk/risk-runtime';
 import RootStore from './root-store';
 
 export type TContractState = {
@@ -190,6 +191,9 @@ export default class RunPanelStore {
         const activeAccountId = client.loginid || '';
         if (isDemoAccount(activeAccountId)) {
             lockRealTradingSession();
+        } else if (!isRiskSessionReconciled(activeAccountId, 'real')) {
+            this.showRiskReconciliationDialog();
+            return;
         } else if (!isRealTradingSessionUnlocked(activeAccountId)) {
             this.showRealAccountDialog();
             return;
@@ -403,6 +407,19 @@ export default class RunPanelStore {
         this.is_dialog_open = true;
     };
 
+    showRiskReconciliationDialog = () => {
+        this.onOkButtonClick = this.onCloseDialog;
+        this.onCancelButtonClick = this.onCloseDialog;
+        this.dialog_options = {
+            title: localize('Risk reconciliation required'),
+            message: localize('Before real trading can be unlocked, open Risk Control Center and reconcile your Deriv portfolio so existing open contracts are included in the exposure limit.'),
+            ok_button_text: localize('Understood'),
+            dismissable: false,
+            is_closed_on_cancel: false,
+        };
+        this.is_dialog_open = true;
+    };
+
     showRealAccountDialog = () => {
         const accountId = this.core?.client?.loginid || '';
         this.onOkButtonClick = () => {
@@ -489,7 +506,7 @@ export default class RunPanelStore {
                 disposeIsSocketOpenedListener = reaction(
                     () => client.loginid,
                     loginid => {
-                        if (isDemoAccount(loginid || '')) lockRealTradingSession();
+                        if (loginid) lockRealTradingSession();
                         if (loginid && this.is_running) {
                             // TODO: fix notifications
                             // notifications.addNotificationMessage(switch_account_notification());
