@@ -21,6 +21,12 @@ describe('real trading session lock', () => {
         expect(() => assertRealTradingSessionUnlocked('CR123')).not.toThrow();
     });
 
+    it('revokes the prior account unlock when a different account reaches execution', () => {
+        unlockRealTradingSession('CR123');
+        expect(() => assertRealTradingSessionUnlocked('CR456')).toThrow();
+        expect(() => assertRealTradingSessionUnlocked('CR123')).toThrow();
+    });
+
     it('can be immediately relocked', () => {
         unlockRealTradingSession('CR123');
         lockRealTradingSession();
