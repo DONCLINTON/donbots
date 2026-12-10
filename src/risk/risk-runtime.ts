@@ -8,6 +8,7 @@ const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
 const DAILY_PREFIX = 'donbots_risk_daily_v1';
 const EXPOSURE_PREFIX = 'donbots_risk_exposure_v1';
+const HALT_PREFIX = 'donbots_risk_halt_v1';
 const reconciledAccounts = new Set<string>();
 const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
@@ -90,6 +91,18 @@ const getPersistentDaily = (accountId: string, mode: TradingAccountMode) => {
     }
 };
 
+const getPersistentHalt = (accountId: string, mode: TradingAccountMode): boolean => {
+    try {
+        const raw = localStorage.getItem(key(HALT_PREFIX, accountId, mode));
+        if (raw === null) return false;
+        if (raw !== '0' && raw !== '1') throw new Error('Invalid halt record.');
+        return raw === '1';
+    } catch {
+        markPersistenceFault();
+        throw new Error('Persistent emergency-stop state is unavailable or corrupted. Purchase blocked.');
+    }
+};
+
 const getPersistentExposure = (accountId: string, mode: TradingAccountMode): number => {
     try {
         const raw = localStorage.getItem(key(EXPOSURE_PREFIX, accountId, mode));
@@ -140,6 +153,7 @@ const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot 
     snapshot.dailyProfit = daily.profit;
     snapshot.tradingDay = daily.tradingDay;
     snapshot.openExposure = Math.max(snapshot.openExposure, getPersistentExposure(accountId, mode));
+    snapshot.halted = snapshot.halted || getPersistentHalt(accountId, mode);
     return snapshot;
 };
 
@@ -154,13 +168,17 @@ const saveSnapshot = (snapshot: RiskSnapshot): boolean => {
         profit: snapshot.dailyProfit,
     });
     let exposureSaved = false;
+    let haltSaved = false;
     try {
         localStorage.setItem(key(EXPOSURE_PREFIX, snapshot.accountId, snapshot.mode), String(snapshot.openExposure));
+        localStorage.setItem(key(HALT_PREFIX, snapshot.accountId, snapshot.mode), snapshot.halted ? '1' : '0');
         exposureSaved = true;
+        haltSaved = true;
     } catch {
         exposureSaved = false;
+        haltSaved = false;
     }
-    return sessionSaved && dailySaved && exposureSaved;
+    return sessionSaved && dailySaved && exposureSaved && haltSaved;
 };
 
 const appendAudit = (entry: RiskAuditEntry): boolean => {
@@ -369,6 +387,7 @@ export const resetRiskSession = (accountId: string, mode: TradingAccountMode): v
     if (current.openExposure > 0) throw new Error('Cannot reset risk counters while unsettled exposure remains. Wait for contracts to settle or reconcile them first.');
     const fresh = createRiskSnapshot(accountId, mode);
     fresh.dailyProfit = current.dailyProfit;
+    fresh.halted = current.halted;
     if (!saveSnapshot(fresh)) { markPersistenceFault(); throw new Error('Risk session storage unavailable; counters were not reset.'); }
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'SESSION_RESET', reason: 'Risk counters reset by user.' });
 };
