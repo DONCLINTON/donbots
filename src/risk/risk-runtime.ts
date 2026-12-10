@@ -1,0 +1,192 @@
+import { applySettledTrade, createRiskSnapshot, evaluatePurchase, recordPurchase } from './risk-engine';
+import { DEFAULT_RISK_POLICY, RiskPolicy, RiskSnapshot, TradingAccountMode } from './risk.types';
+import { assertRealTradingSessionUnlocked } from './real-trading-session';
+
+const POLICY_PREFIX = 'donbots_risk_policy_v1';
+const SNAPSHOT_PREFIX = 'donbots_risk_snapshot_v1';
+const AUDIT_PREFIX = 'donbots_risk_audit_v1';
+const SETTLED_PREFIX = 'donbots_risk_settled_v1';
+const DAY = 24 * 60 * 60 * 1000;
+
+type RiskAuditEntry = {
+    at: number;
+    accountId: string;
+    mode: TradingAccountMode;
+    stake: number;
+    allowed: boolean;
+    code: string;
+    reason: string;
+};
+
+const key = (prefix: string, accountId: string, mode: TradingAccountMode) =>
+    `${prefix}:${mode}:${accountId}`;
+
+const readJson = <T>(storage: Storage, storageKey: string, fallback: T): T => {
+    try {
+        const raw = storage.getItem(storageKey);
+        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+    } catch {
+        return fallback;
+    }
+};
+
+const writeJson = (storage: Storage, storageKey: string, value: unknown): void => {
+    try {
+        storage.setItem(storageKey, JSON.stringify(value));
+    } catch {
+        // If browser storage is unavailable, this session cannot claim persistence.
+    }
+};
+
+const todayUtc = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+
+export const getRiskPolicy = (accountId: string, mode: TradingAccountMode): RiskPolicy => {
+    if (!accountId) return { ...DEFAULT_RISK_POLICY };
+    return readJson(localStorage, key(POLICY_PREFIX, accountId, mode), { ...DEFAULT_RISK_POLICY });
+};
+
+export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, policy: RiskPolicy): void => {
+    if (!accountId) throw new Error('Cannot save risk settings without an active account.');
+    const values = Object.values(policy);
+    if (values.some(value => !Number.isFinite(value) || value < 0) || policy.maxStake <= 0 || policy.maxTradesPerSession <= 0) {
+        throw new Error('Risk limits must be valid non-negative numbers; stake and trade count must be greater than zero.');
+    }
+    writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy);
+};
+
+const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot => {
+    const storageKey = key(SNAPSHOT_PREFIX, accountId, mode);
+    const stored = readJson<RiskSnapshot | null>(sessionStorage, storageKey, null);
+    const snapshot = stored ?? createRiskSnapshot(accountId, mode);
+    const day = todayUtc();
+    if ((snapshot as RiskSnapshot & { tradingDay?: string }).tradingDay !== day) {
+        (snapshot as RiskSnapshot & { tradingDay?: string }).tradingDay = day;
+        snapshot.dailyProfit = 0;
+    }
+    return snapshot;
+};
+
+const saveSnapshot = (snapshot: RiskSnapshot): void => {
+    writeJson(sessionStorage, key(SNAPSHOT_PREFIX, snapshot.accountId, snapshot.mode), {
+        ...snapshot,
+        tradingDay: todayUtc(),
+    });
+};
+
+const appendAudit = (entry: RiskAuditEntry): void => {
+    const storageKey = key(AUDIT_PREFIX, entry.accountId, entry.mode);
+    let entries: RiskAuditEntry[] = [];
+    try {
+        entries = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+    } catch {
+        entries = [];
+    }
+    writeJson(sessionStorage, storageKey, [entry, ...entries].slice(0, 300));
+};
+
+export const authorizeAndReservePurchase = (
+    accountId: string,
+    mode: TradingAccountMode,
+    stake: number,
+    now = Date.now()
+): RiskSnapshot => {
+    if (!accountId) throw new Error('No active Deriv account ID. Purchase blocked.');
+    if (mode === 'real') assertRealTradingSessionUnlocked(accountId);
+
+    const snapshot = getSnapshot(accountId, mode);
+    const policy = getRiskPolicy(accountId, mode);
+    const decision = evaluatePurchase({ accountId, mode, stake, now }, snapshot, policy);
+
+    appendAudit({
+        at: now,
+        accountId,
+        mode,
+        stake,
+        allowed: decision.allowed,
+        code: decision.allowed ? 'APPROVED' : decision.code,
+        reason: decision.allowed ? 'Purchase reserved within configured limits.' : decision.reason,
+    });
+
+    if (!decision.allowed) {
+        const error = new Error(decision.reason);
+        (error as Error & { code?: string }).code = decision.code;
+        throw error;
+    }
+
+    const next = recordPurchase(snapshot, stake, now);
+    saveSnapshot(next);
+    return next;
+};
+
+export const recordRiskSettlement = (
+    accountId: string,
+    mode: TradingAccountMode,
+    contractId: string,
+    profit: number,
+    stake: number
+): void => {
+    if (!accountId || !contractId || !Number.isFinite(profit) || !Number.isFinite(stake)) return;
+    const settledKey = key(SETTLED_PREFIX, accountId, mode);
+    let settled: string[] = [];
+    try {
+        settled = JSON.parse(sessionStorage.getItem(settledKey) || '[]');
+    } catch {
+        settled = [];
+    }
+    if (settled.includes(contractId)) return;
+
+    const snapshot = getSnapshot(accountId, mode);
+    const next = applySettledTrade(snapshot, profit, stake);
+    saveSnapshot(next);
+    writeJson(sessionStorage, settledKey, [...settled, contractId].slice(-1000));
+    appendAudit({
+        at: Date.now(),
+        accountId,
+        mode,
+        stake,
+        allowed: true,
+        code: 'SETTLED',
+        reason: `Contract ${contractId} settled with P/L ${profit}.`,
+    });
+};
+
+export const haltRiskSession = (accountId: string, mode: TradingAccountMode): void => {
+    if (!accountId) return;
+    const snapshot = getSnapshot(accountId, mode);
+    saveSnapshot({ ...snapshot, halted: true });
+    appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: false, code: 'MANUAL_HALT', reason: 'Risk session manually halted.' });
+};
+
+export const resumeRiskSession = (accountId: string, mode: TradingAccountMode): void => {
+    if (!accountId) return;
+    const snapshot = getSnapshot(accountId, mode);
+    saveSnapshot({ ...snapshot, halted: false });
+    appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'MANUAL_RESUME', reason: 'Risk session manually resumed.' });
+};
+
+export const resetRiskSession = (accountId: string, mode: TradingAccountMode): void => {
+    if (!accountId) return;
+    const fresh = createRiskSnapshot(accountId, mode);
+    saveSnapshot(fresh);
+    appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'SESSION_RESET', reason: 'Risk counters reset by user.' });
+};
+
+export const getRiskDashboard = (accountId: string, mode: TradingAccountMode) => {
+    if (!accountId) return { snapshot: null, policy: { ...DEFAULT_RISK_POLICY }, audit: [] as RiskAuditEntry[] };
+    const storageKey = key(AUDIT_PREFIX, accountId, mode);
+    let audit: RiskAuditEntry[] = [];
+    try {
+        audit = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+    } catch {
+        audit = [];
+    }
+    return { snapshot: getSnapshot(accountId, mode), policy: getRiskPolicy(accountId, mode), audit };
+};
+
+export const clearRiskSessionStorage = (): void => {
+    try {
+        Object.keys(sessionStorage).filter(k => k.startsWith('donbots_risk_')).forEach(k => sessionStorage.removeItem(k));
+    } catch {
+        // Best-effort cleanup only.
+    }
+};
