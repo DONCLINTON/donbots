@@ -109,7 +109,7 @@ export default Engine =>
             });
 
             if (!this.options.timeMachineEnabled) {
-                return doUntilDone(action).then(onSuccess);
+                return doUntilDone(action, ['DisconnectError', 'TimeoutError', 'NetworkError', 'WebSocketNotReady'], api_base).then(onSuccess);
             }
 
             return recoverFromError(
