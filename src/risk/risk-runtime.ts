@@ -6,6 +6,8 @@ const POLICY_PREFIX = 'donbots_risk_policy_v1';
 const SNAPSHOT_PREFIX = 'donbots_risk_snapshot_v1';
 const AUDIT_PREFIX = 'donbots_risk_audit_v1';
 const SETTLED_PREFIX = 'donbots_risk_settled_v1';
+const DAILY_PREFIX = 'donbots_risk_daily_v1';
+const EXPOSURE_PREFIX = 'donbots_risk_exposure_v1';
 const PERSISTENCE_FAULT_KEY = 'donbots_risk_persistence_fault_v1';
 
 type RiskAuditEntry = {
@@ -69,6 +71,36 @@ export const saveRiskPolicy = (accountId: string, mode: TradingAccountMode, poli
     if (!writeJson(localStorage, key(POLICY_PREFIX, accountId, mode), policy)) throw new Error('Risk settings could not be saved. Browser storage is unavailable.');
 };
 
+const getPersistentDaily = (accountId: string, mode: TradingAccountMode) => {
+    try {
+        const raw = localStorage.getItem(key(DAILY_PREFIX, accountId, mode));
+        if (!raw) return { tradingDay: todayUtc(), profit: 0 };
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.tradingDay !== 'string' || !Number.isFinite(parsed.profit)) {
+            throw new Error('Invalid daily risk record.');
+        }
+        return parsed.tradingDay === todayUtc()
+            ? parsed
+            : { tradingDay: todayUtc(), profit: 0 };
+    } catch {
+        markPersistenceFault();
+        throw new Error('Persistent daily risk record is unavailable or corrupted. Purchase blocked.');
+    }
+};
+
+const getPersistentExposure = (accountId: string, mode: TradingAccountMode): number => {
+    try {
+        const raw = localStorage.getItem(key(EXPOSURE_PREFIX, accountId, mode));
+        if (raw === null) return 0;
+        const exposure = Number(raw);
+        if (!Number.isFinite(exposure) || exposure < 0) throw new Error('Invalid exposure record.');
+        return exposure;
+    } catch {
+        markPersistenceFault();
+        throw new Error('Persistent open-exposure record is unavailable or corrupted. Purchase blocked.');
+    }
+};
+
 const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot => {
     const storageKey = key(SNAPSHOT_PREFIX, accountId, mode);
     let raw: string | null;
@@ -78,38 +110,56 @@ const getSnapshot = (accountId: string, mode: TradingAccountMode): RiskSnapshot 
         markPersistenceFault();
         throw new Error('Risk session storage is unavailable. Purchase blocked.');
     }
-    if (!raw) return createRiskSnapshot(accountId, mode);
 
-    try {
-        const parsed = JSON.parse(raw) as RiskSnapshot;
-        const numericFields = [
-            parsed.sessionStartedAt, parsed.sessionProfit, parsed.dailyProfit,
-            parsed.consecutiveLosses, parsed.tradesThisSession, parsed.openExposure,
-        ];
-        if (
-            !parsed || parsed.accountId !== accountId || parsed.mode !== mode ||
-            numericFields.some(value => !Number.isFinite(value)) ||
-            typeof parsed.halted !== 'boolean' ||
-            (parsed.lastPurchaseAt !== null && !Number.isFinite(parsed.lastPurchaseAt))
-        ) throw new Error('Risk snapshot validation failed.');
-
-        const day = todayUtc();
-        if (parsed.tradingDay !== day) {
-            parsed.tradingDay = day;
-            parsed.dailyProfit = 0;
+    let snapshot: RiskSnapshot;
+    if (!raw) {
+        snapshot = createRiskSnapshot(accountId, mode);
+    } else {
+        try {
+            const parsed = JSON.parse(raw) as RiskSnapshot;
+            const numericFields = [
+                parsed.sessionStartedAt, parsed.sessionProfit, parsed.dailyProfit,
+                parsed.consecutiveLosses, parsed.tradesThisSession, parsed.openExposure,
+            ];
+            if (
+                !parsed || parsed.accountId !== accountId || parsed.mode !== mode ||
+                numericFields.some(value => !Number.isFinite(value)) ||
+                typeof parsed.halted !== 'boolean' ||
+                (parsed.lastPurchaseAt !== null && !Number.isFinite(parsed.lastPurchaseAt))
+            ) throw new Error('Risk snapshot validation failed.');
+            snapshot = parsed;
+        } catch {
+            markPersistenceFault();
+            throw new Error('Risk session data is corrupted or belongs to another account. Purchase blocked.');
         }
-        return parsed;
-    } catch {
-        markPersistenceFault();
-        throw new Error('Risk session data is corrupted or belongs to another account. Purchase blocked.');
     }
+
+    const daily = getPersistentDaily(accountId, mode);
+    snapshot.dailyProfit = daily.profit;
+    snapshot.tradingDay = daily.tradingDay;
+    snapshot.openExposure = Math.max(snapshot.openExposure, getPersistentExposure(accountId, mode));
+    return snapshot;
 };
 
-const saveSnapshot = (snapshot: RiskSnapshot): boolean =>
-    writeJson(sessionStorage, key(SNAPSHOT_PREFIX, snapshot.accountId, snapshot.mode), {
+const saveSnapshot = (snapshot: RiskSnapshot): boolean => {
+    const tradingDay = todayUtc();
+    const sessionSaved = writeJson(sessionStorage, key(SNAPSHOT_PREFIX, snapshot.accountId, snapshot.mode), {
         ...snapshot,
-        tradingDay: todayUtc(),
+        tradingDay,
     });
+    const dailySaved = writeJson(localStorage, key(DAILY_PREFIX, snapshot.accountId, snapshot.mode), {
+        tradingDay,
+        profit: snapshot.dailyProfit,
+    });
+    let exposureSaved = false;
+    try {
+        localStorage.setItem(key(EXPOSURE_PREFIX, snapshot.accountId, snapshot.mode), String(snapshot.openExposure));
+        exposureSaved = true;
+    } catch {
+        exposureSaved = false;
+    }
+    return sessionSaved && dailySaved && exposureSaved;
+};
 
 const appendAudit = (entry: RiskAuditEntry): boolean => {
     const storageKey = key(AUDIT_PREFIX, entry.accountId, entry.mode);
