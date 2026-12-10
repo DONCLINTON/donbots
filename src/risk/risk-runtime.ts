@@ -241,23 +241,35 @@ export const authorizeAndReservePurchase = (
     const policy = getRiskPolicy(accountId, mode);
     const decision = evaluatePurchase({ accountId, mode, stake, now }, snapshot, policy);
 
+    if (decision.allowed === false) {
+        if (!appendAudit({
+            at: now,
+            accountId,
+            mode,
+            stake,
+            allowed: false,
+            code: decision.code,
+            reason: decision.reason,
+        })) {
+            markPersistenceFault();
+            throw new Error('Risk audit storage unavailable. Purchase blocked.');
+        }
+        const error = new Error(decision.reason);
+        (error as Error & { code?: string }).code = decision.code;
+        throw error;
+    }
+
     if (!appendAudit({
         at: now,
         accountId,
         mode,
         stake,
-        allowed: decision.allowed,
-        code: decision.allowed ? 'APPROVED' : decision.code,
-        reason: decision.allowed ? 'Purchase reserved within configured limits.' : decision.reason,
+        allowed: true,
+        code: 'APPROVED',
+        reason: 'Purchase reserved within configured limits.',
     })) {
         markPersistenceFault();
         throw new Error('Risk audit storage unavailable. Purchase blocked.');
-    }
-
-    if (!decision.allowed) {
-        const error = new Error(decision.reason);
-        (error as Error & { code?: string }).code = decision.code;
-        throw error;
     }
 
     const next = recordPurchase(snapshot, stake, now);
