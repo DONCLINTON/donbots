@@ -4,6 +4,10 @@ export type DigitFrequency = {
     percentage: number;
     expectedCount: number;
     deviation: number;
+    zScore: number;
+    confidenceLow: number;
+    confidenceHigh: number;
+    baselineInsideConfidenceInterval: boolean;
 };
 
 export type DigitAnalysis = {
@@ -25,6 +29,16 @@ export const extractLastDigit = (quote: string | number, pipSize = 0): number | 
     return digits.length ? Number(digits[digits.length - 1]) : null;
 };
 
+const wilsonInterval = (count: number, sampleSize: number, z = 1.96): [number, number] => {
+    if (!sampleSize) return [0, 0];
+    const proportion = count / sampleSize;
+    const zSquared = z * z;
+    const denominator = 1 + zSquared / sampleSize;
+    const center = (proportion + zSquared / (2 * sampleSize)) / denominator;
+    const margin = (z * Math.sqrt((proportion * (1 - proportion)) / sampleSize + zSquared / (4 * sampleSize * sampleSize))) / denominator;
+    return [Math.max(0, center - margin) * 100, Math.min(1, center + margin) * 100];
+};
+
 export const analyzeDigits = (digits: number[]): DigitAnalysis => {
     const valid = digits.filter(digit => Number.isInteger(digit) && digit >= 0 && digit <= 9);
     const counts = Array.from({ length: 10 }, () => 0);
@@ -37,13 +51,23 @@ export const analyzeDigits = (digits: number[]): DigitAnalysis => {
 
     const sampleSize = valid.length;
     const expectedCount = sampleSize / 10;
-    const frequencies = counts.map((count, digit) => ({
-        digit,
-        count,
-        percentage: sampleSize ? (count / sampleSize) * 100 : 0,
-        expectedCount,
-        deviation: count - expectedCount,
-    }));
+    const frequencies = counts.map((count, digit) => {
+        const percentage = sampleSize ? (count / sampleSize) * 100 : 0;
+        const [confidenceLow, confidenceHigh] = wilsonInterval(count, sampleSize);
+        const baseline = sampleSize ? 10 : 0;
+        const standardError = sampleSize ? Math.sqrt(0.1 * 0.9 / sampleSize) : 0;
+        return {
+            digit,
+            count,
+            percentage,
+            expectedCount,
+            deviation: count - expectedCount,
+            zScore: standardError ? (count / sampleSize - 0.1) / standardError : 0,
+            confidenceLow,
+            confidenceHigh,
+            baselineInsideConfidenceInterval: sampleSize > 0 && baseline >= confidenceLow && baseline <= confidenceHigh,
+        };
+    });
 
     return {
         sampleSize,
