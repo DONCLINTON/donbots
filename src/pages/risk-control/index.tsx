@@ -29,11 +29,18 @@ const RiskControl = () => {
 
     const refresh = () => {
         if (!activeLoginid) return;
-        const result = getRiskDashboard(activeLoginid, mode);
-        setPolicy(result.policy);
-        setSnapshot(result.snapshot);
-        setAudit(result.audit);
-        setUnlocked(isRealTradingSessionUnlocked(activeLoginid));
+        try {
+            const result = getRiskDashboard(activeLoginid, mode);
+            setPolicy(result.policy);
+            setSnapshot(result.snapshot);
+            setAudit(result.audit);
+            setUnlocked(isRealTradingSessionUnlocked(activeLoginid));
+        } catch (error) {
+            setPolicy(null);
+            setSnapshot(null);
+            setAudit([]);
+            setNotice(error instanceof Error ? error.message : 'Risk data could not be loaded. Trading remains blocked.');
+        }
     };
 
     useEffect(() => { refresh(); }, [activeLoginid, mode]);
