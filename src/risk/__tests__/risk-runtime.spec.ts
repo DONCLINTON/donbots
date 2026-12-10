@@ -1,4 +1,4 @@
-import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase } from '../risk-runtime';
+import { authorizeAndReservePurchase, getRiskDashboard, recordRiskSettlement, saveRiskPolicy, haltRiskSession, resetRiskSession, releaseRejectedPurchase, reconcileRiskExposure, isRiskSessionReconciled } from '../risk-runtime';
 import { lockRealTradingSession, unlockRealTradingSession } from '../real-trading-session';
 
 describe('DONBOTS risk runtime gateway', () => {
@@ -17,6 +17,8 @@ describe('DONBOTS risk runtime gateway', () => {
     it('blocks a real purchase until the active account is unlocked', () => {
         expect(() => authorizeAndReservePurchase('CR100', 'real', 0.5, 1000)).toThrow(/Real trading is locked/);
         unlockRealTradingSession('CR100');
+        expect(() => authorizeAndReservePurchase('CR100', 'real', 0.5, 1000)).toThrow(/reconciliation required/i);
+        reconcileRiskExposure('CR100', 'real', []);
         expect(() => authorizeAndReservePurchase('CR100', 'real', 0.5, 1000)).not.toThrow();
     });
 
@@ -67,6 +69,18 @@ describe('DONBOTS risk runtime gateway', () => {
         sessionStorage.clear();
         const dashboard = getRiskDashboard('VRTC100', 'demo');
         expect(dashboard.snapshot?.openExposure).toBe(0.5);
+    });
+
+    it('reconciles open positions and requires a fresh in-memory proof', () => {
+        const exposure = reconcileRiskExposure('CR100', 'real', [
+            { contract_id: 'C1', buy_price: 0.4 },
+            { contract_id: 'C2', buy_price: 0.6 },
+        ]);
+        expect(exposure).toBe(1);
+        expect(isRiskSessionReconciled('CR100', 'real')).toBe(true);
+        expect(getRiskDashboard('CR100', 'real').snapshot?.openExposure).toBe(1);
+        sessionStorage.clear();
+        expect(isRiskSessionReconciled('CR100', 'real')).toBe(true);
     });
 
     it('supports manual halt and explicit reset', () => {
