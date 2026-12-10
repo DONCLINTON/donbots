@@ -24,6 +24,8 @@ const Intelligence = () => {
     const { connectionStatus } = useApiBase();
     const [symbol, setSymbol] = useState('R_100');
     const [windowSize, setWindowSize] = useState(100);
+    const [overThreshold, setOverThreshold] = useState(4);
+    const [underThreshold, setUnderThreshold] = useState(5);
     const [digits, setDigits] = useState<number[]>([]);
     const [quotes, setQuotes] = useState<string[]>([]);
     const [events, setEvents] = useState<string[]>(['SYSTEM / Scanner module loaded. Waiting for Deriv connection.']);
@@ -31,6 +33,8 @@ const Intelligence = () => {
 
     const analysis = useMemo(() => analyzeDigits(digits.slice(-windowSize)), [digits, windowSize]);
     const isConnected = connectionStatus === CONNECTION_STATUS.OPENED;
+    const overCount = digits.slice(-windowSize).filter(digit => digit > overThreshold).length;
+    const underCount = digits.slice(-windowSize).filter(digit => digit < underThreshold).length;
 
     const addEvent = (message: string) => {
         const stamp = new Date().toLocaleTimeString();
@@ -114,6 +118,18 @@ const Intelligence = () => {
                         {WINDOWS.map(size => <option key={size} value={size}>{size.toLocaleString()} TICKS</option>)}
                     </select>
                 </label>
+                <label>
+                    OVER DIGIT
+                    <select value={overThreshold} onChange={event => setOverThreshold(Number(event.target.value))}>
+                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>OVER {digit} (>{digit})</option>)}
+                    </select>
+                </label>
+                <label>
+                    UNDER DIGIT
+                    <select value={underThreshold} onChange={event => setUnderThreshold(Number(event.target.value))}>
+                        {Array.from({ length: 10 }, (_, digit) => <option key={digit} value={digit}>UNDER {digit} (<{digit})</option>)}
+                    </select>
+                </label>
                 <div className='don-intel__stream-state'>
                     <span>STREAM STATUS</span>
                     <strong>{subscriptionState}</strong>
@@ -127,8 +143,8 @@ const Intelligence = () => {
             <section className='don-intel__metrics'>
                 <article><span>EVEN DIGITS</span><strong>{analysis.evenCount}</strong><small>{analysis.sampleSize ? (analysis.evenCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}%</small></article>
                 <article><span>ODD DIGITS</span><strong>{analysis.oddCount}</strong><small>{analysis.sampleSize ? (analysis.oddCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}%</small></article>
-                <article><span>OVER 4</span><strong>{analysis.overFourCount}</strong><small>{analysis.sampleSize ? (analysis.overFourCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}%</small></article>
-                <article><span>UNDER 5</span><strong>{analysis.underFiveCount}</strong><small>{analysis.sampleSize ? (analysis.underFiveCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}%</small></article>
+                <article><span>OVER {overThreshold}</span><strong>{overCount}</strong><small>{analysis.sampleSize ? (overCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}% · digits {overThreshold + 1}–9</small></article>
+                <article><span>UNDER {underThreshold}</span><strong>{underCount}</strong><small>{analysis.sampleSize ? (underCount / analysis.sampleSize * 100).toFixed(1) : '0.0'}% · digits 0–{underThreshold - 1}</small></article>
                 <article><span>LAST DIGIT</span><strong>{analysis.lastDigit ?? '—'}</strong><small>Most recent tick</small></article>
             </section>
 
