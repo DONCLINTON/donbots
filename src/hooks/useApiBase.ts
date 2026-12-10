@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { lockRealTradingSession } from '@/risk/real-trading-session';
+import { invalidateAllRiskReconciliations } from '@/risk/risk-runtime';
 import {
     account_list$,
     authData$,
@@ -37,7 +37,7 @@ export const useApiBase = () => {
         const authDataSubscription = authData$.subscribe(authData => {
             const nextLoginid = authData?.loginid ?? '';
             if (previousLoginid.current && nextLoginid !== previousLoginid.current) {
-                lockRealTradingSession();
+                invalidateAllRiskReconciliations();
             }
             previousLoginid.current = nextLoginid;
             setAuthData(authData);
