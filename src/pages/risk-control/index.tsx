@@ -151,9 +151,13 @@ const RiskControl = observer(() => {
 
     const toggleHalt = () => {
         if (!activeLoginid) return;
-        if (snapshot?.halted) resumeRiskSession(activeLoginid, mode);
-        else haltRiskSession(activeLoginid, mode);
-        refresh();
+        try {
+            if (snapshot?.halted) resumeRiskSession(activeLoginid, mode);
+            else haltRiskSession(activeLoginid, mode);
+            refresh();
+        } catch (error) {
+            setNotice(error instanceof Error ? error.message : 'Unable to update emergency stop state.');
+        }
     };
 
     const reset = () => {
