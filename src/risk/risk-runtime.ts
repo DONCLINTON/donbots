@@ -299,6 +299,7 @@ export const resetRiskSession = (accountId: string, mode: TradingAccountMode): v
     const current = getSnapshot(accountId, mode);
     if (current.openExposure > 0) throw new Error('Cannot reset risk counters while unsettled exposure remains. Wait for contracts to settle or reconcile them first.');
     const fresh = createRiskSnapshot(accountId, mode);
+    fresh.dailyProfit = current.dailyProfit;
     if (!saveSnapshot(fresh)) { markPersistenceFault(); throw new Error('Risk session storage unavailable; counters were not reset.'); }
     appendAudit({ at: Date.now(), accountId, mode, stake: 0, allowed: true, code: 'SESSION_RESET', reason: 'Risk counters reset by user.' });
 };
