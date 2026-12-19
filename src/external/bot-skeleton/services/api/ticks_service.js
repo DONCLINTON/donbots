@@ -267,7 +267,10 @@ export default class TicksService {
         };
         return new Promise((resolve, reject) => {
             if (!api_base.api) resolve([]);
-            doUntilDone(() => api_base.api.send(request_object), ['AlreadySubscribed'], api_base)
+            // AlreadySubscribed is handled below as a recoverable duplicate-stream case.
+            // Do not pass it to doUntilDone's ignored-error list: that list retries
+            // ignored errors and prevents the dedicated AlreadySubscribed handler running.
+            doUntilDone(() => api_base.api.send(request_object), [], api_base)
                 .then(r => {
                     if (style === 'ticks') {
                         const ticks = historyToTicks(r.history);

@@ -82,5 +82,8 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.text_statement = block =>
         'TEXT',
         window.Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC
     )})`;
-    return [code, window.Blockly.JavaScript.javascriptGenerator.ORDER_ATOMIC];
+    // This is a Blockly statement block, so its generator must return a string.
+    // Returning [code, precedence] is reserved for value/output blocks and causes
+    // Blockly to throw: "Expecting string from statement block: text_statement".
+    return `${code};`;
 };
