@@ -242,7 +242,12 @@ export const load = async ({
             globalObserver.emit('ui.log.success', { log_type: LogTypes.LOAD_BLOCK });
         }
     } catch (e) {
-        console.error(e); // eslint-disable-line
+        // Keep the user-facing notification, but expose the real Blockly import
+        // failure in the journal so unsupported blocks and deserialization errors
+        // can be diagnosed instead of being mislabeled as malformed XML.
+        console.error('Blockly XML import failed:', e); // eslint-disable-line
+        const detail = e instanceof Error ? e.message : String(e);
+        globalObserver.emit('ui.log.error', `Blockly import failed: ${detail}`);
         return showInvalidStrategyError();
     } finally {
         setLoading(false);
