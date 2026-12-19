@@ -74,12 +74,16 @@ export default class TicksService {
 
             const style = getType(granularity);
 
+            // Return early when data is cached: falling through would send a second
+            // ticks_history subscribe for the same symbol and trigger AlreadySubscribed.
             if (style === 'ticks' && this.ticks.has(symbol)) {
                 resolve(this.ticks.get(symbol));
+                return;
             }
 
             if (style === 'candles' && this.candles.hasIn([symbol, Number(granularity)])) {
                 resolve(this.candles.getIn([symbol, Number(granularity)]));
+                return;
             }
             this.requestStream({ ...options, style })
                 .then(res => {
@@ -159,12 +163,13 @@ export default class TicksService {
         }
     }
 
-    unsubscribeAllAndSubscribeListeners(symbol) {
+    async unsubscribeAllAndSubscribeListeners(symbol) {
         const ohlcSubscriptions = this.subscriptions.getIn(['ohlc', symbol]);
 
         const subscription = [...(ohlcSubscriptions ? Array.from(ohlcSubscriptions.values()) : [])];
 
-        Promise.all(subscription.map(id => doUntilDone(() => api_base.api.forget(id))));
+        // Wait for the old streams to close so a quick restart doesn't re-subscribe too early.
+        await Promise.all(subscription.map(id => doUntilDone(() => api_base.api.forget(id))));
 
         this.subscriptions = new Map();
     }
@@ -268,9 +273,9 @@ export default class TicksService {
         return new Promise((resolve, reject) => {
             if (!api_base.api) resolve([]);
             // AlreadySubscribed is handled below as a recoverable duplicate-stream case.
-            // Do not pass it to doUntilDone's ignored-error list: that list retries
-            // ignored errors and prevents the dedicated AlreadySubscribed handler running.
-            doUntilDone(() => api_base.api.send(request_object), [], api_base)
+            // Pass it in errors_to_throw so doUntilDone rejects immediately instead of
+            // retrying with backoff (which flooded the journal with "retrying" errors).
+            doUntilDone(() => api_base.api.send(request_object), [], api_base, ['AlreadySubscribed'])
                 .then(r => {
                     if (style === 'ticks') {
                         const ticks = historyToTicks(r.history);
